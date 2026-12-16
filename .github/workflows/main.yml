@@ -84,6 +84,16 @@ jobs:
             printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
           elif [ -f debug.keystore.base64 ]; then
             base64 --decode debug.keystore.base64 > debug.keystore
+          else
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
           fi
 
       - name: Prepare Gradle command and wrapper
