@@ -115,7 +115,7 @@ jobs:
         id: build_debug_apk
         working-directory: ${{ steps.detect_android.outputs.android_dir }}
         run: |
-          ${{ steps.gradle_exec.outputs.cmd }} --no-daemon :app:assembleDebug --stacktrace --info
+          ${{ steps.gradle_exec.outputs.cmd }} --no-daemon :app:assembleDebug --stacktrace --info --warning-mode all
           RAW_APK=$(find app/build/outputs/apk/debug -maxdepth 2 -name "*.apk" ! -name "SNIPER-AI.apk" | head -n 1)
           if [ -z "$RAW_APK" ] || [ ! -s "$RAW_APK" ]; then
             echo "ERROR: Debug APK was not generated."
