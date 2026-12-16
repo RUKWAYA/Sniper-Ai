@@ -32,14 +32,15 @@ import com.example.data.firebase.SniperFirestoreRepository
 import com.example.data.firebase.attemptAutoSignIn
 import com.example.data.firebase.authStateFlow
 import com.example.data.firebase.configureAppCheck
+import com.example.data.firebase.configuredFirebaseAuth
 import com.example.data.firebase.onGoogleSignInClicked
 import com.example.data.firebase.signOut
 import com.example.data.local.GuestLocalStore
 import com.example.ui.SniperViewModel
 import com.example.ui.screens.*
 import com.example.ui.theme.*
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 enum class SniperDestination(
@@ -71,13 +72,19 @@ class MainActivity : ComponentActivity() {
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 val credentialManager = remember(context) { CredentialManager.create(context) }
+                val firebaseAuth = remember(context) { configuredFirebaseAuth(context) }
 
-                val currentUser by Firebase.auth.authStateFlow()
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                val authStateFlow = remember(firebaseAuth) {
+                    firebaseAuth?.authStateFlow() ?: flowOf<FirebaseUser?>(null)
+                }
+                val currentUser by authStateFlow.collectAsStateWithLifecycle(
+                    initialValue = firebaseAuth?.currentUser
+                )
 
                 // Silently restore previously authorized Google session if available, without blocking launch
-                LaunchedEffect(Unit) {
-                    if (Firebase.auth.currentUser == null) {
+                LaunchedEffect(firebaseAuth) {
+                    val auth = firebaseAuth ?: return@LaunchedEffect
+                    if (auth.currentUser == null) {
                         attemptAutoSignIn(
                             context = context,
                             credentialManager = credentialManager,
@@ -127,6 +134,7 @@ private fun SniperMainShell(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val firebaseAuth = remember(context) { configuredFirebaseAuth(context) }
 
     val selectedInstrument by viewModel.selectedInstrument.collectAsStateWithLifecycle()
     val selectedTimeframe by viewModel.selectedTimeframe.collectAsStateWithLifecycle()
@@ -389,21 +397,29 @@ private fun SniperMainShell(
                             onUpdateProfile = viewModel::updateProfileSettings,
                             onRefreshMarkets = viewModel::refreshAllMarkets,
                             onSignInWithGoogle = {
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Google Cloud Sync connected")
-                                        }
-                                    },
-                                    onAuthError = { err ->
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(err)
-                                        }
-                                    },
-                                    scope = scope
-                                )
+                                if (firebaseAuth == null) {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Google sign-in is unavailable because Firebase is not configured. Local mode is ready."
+                                        )
+                                    }
+                                } else {
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Google Cloud Sync connected")
+                                            }
+                                        },
+                                        onAuthError = { err ->
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(err)
+                                            }
+                                        },
+                                        scope = scope
+                                    )
+                                }
                             },
                             onSignOut = {
                                 signOut(credentialManager = credentialManager, scope = scope)

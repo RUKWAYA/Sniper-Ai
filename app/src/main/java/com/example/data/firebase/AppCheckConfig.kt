@@ -8,6 +8,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import com.google.firebase.auth.FirebaseAuth
 
 private const val TAG = "AppCheckInit"
 private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
@@ -17,8 +18,12 @@ private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 fun configureAppCheck(context: Context, intent: Intent?) {
     try {
-        if (FirebaseApp.getApps(context).isEmpty()) {
-            FirebaseApp.initializeApp(context)
+        val firebaseApp = FirebaseApp.getApps(context)
+            .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+            ?: FirebaseApp.initializeApp(context)
+        if (firebaseApp == null) {
+            Log.w(TAG, "Firebase options unavailable; continuing in local mode without App Check.")
+            return
         }
 
         if (BuildConfig.DEBUG) {
@@ -62,4 +67,11 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
+}
+
+fun configuredFirebaseAuth(context: Context): FirebaseAuth? {
+    val firebaseApp = FirebaseApp.getApps(context)
+        .firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
+        ?: return null
+    return FirebaseAuth.getInstance(firebaseApp)
 }
