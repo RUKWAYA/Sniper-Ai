@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfileConfig": {
+      "title": "UserProfileConfig",
+      "description": "Per-user Sniper AI account profile, cloud engine endpoint, and global automated trading risk parameters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "autoTradingEnabled": { "type": "boolean" },
+        "lotMode": { "type": "string", "enum": ["FIXED", "RISK_PERCENT"] },
+        "fixedLotSize": { "type": "number" },
+        "riskPercent": { "type": "number" },
+        "maxOpenTrades": { "type": "integer" },
+        "maxDailyLossUsd": { "type": "number" },
+        "maxDailyTrades": { "type": "integer" },
+        "maxAllowedSpreadPips": { "type": "number" },
+        "breakEvenEnabled": { "type": "boolean" },
+        "trailingStopEnabled": { "type": "boolean" },
+        "partialTpEnabled": { "type": "boolean" },
+        "confidenceThreshold": { "type": "integer" },
+        "emergencyStopped": { "type": "boolean" },
+        "cloudEngineUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "autoTradingEnabled", "lotMode", "fixedLotSize",
+        "riskPercent", "maxOpenTrades", "maxDailyLossUsd", "maxDailyTrades",
+        "maxAllowedSpreadPips", "breakEvenEnabled", "trailingStopEnabled",
+        "partialTpEnabled", "confidenceThreshold", "emergencyStopped",
+        "cloudEngineUrl", "createdAt", "updatedAt"
+      ]
+    },
+    "InstrumentTrailingConfig": {
+      "title": "InstrumentTrailingConfig",
+      "description": "Separate per-instrument automatic trailing stop, break-even protection, profit-locking trailing stop, and step trailing settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "instrument": { "type": "string", "enum": ["XAU/USD", "BTC/USD", "GBP/USD", "EUR/USD", "USD/JPY"] },
+        "autoTrailingEnabled": { "type": "boolean" },
+        "breakEvenEnabled": { "type": "boolean" },
+        "breakEvenTriggerPips": { "type": "number" },
+        "breakEvenOffsetPips": { "type": "number" },
+        "profitLockEnabled": { "type": "boolean" },
+        "profitLockTriggerPips": { "type": "number" },
+        "profitLockAmountPips": { "type": "number" },
+        "stepTrailingEnabled": { "type": "boolean" },
+        "stepTrailingDistancePips": { "type": "number" },
+        "stepTrailingStepPips": { "type": "number" },
+        "maxSpreadPips": { "type": "number" },
+        "defaultLotSize": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "instrument", "autoTrailingEnabled", "breakEvenEnabled",
+        "breakEvenTriggerPips", "breakEvenOffsetPips", "profitLockEnabled",
+        "profitLockTriggerPips", "profitLockAmountPips", "stepTrailingEnabled",
+        "stepTrailingDistancePips", "stepTrailingStepPips", "maxSpreadPips",
+        "defaultLotSize", "createdAt", "updatedAt"
+      ]
+    },
+    "BrokerAccount": {
+      "title": "BrokerAccount",
+      "description": "User broker connection (MT4, MT5, or Official API) with encrypted credentials and symbol specs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "brokerName": { "type": "string" },
+        "platformType": { "type": "string", "enum": ["MT4", "MT5", "OFFICIAL_API"] },
+        "accountMode": { "type": "string", "enum": ["DEMO", "LIVE"] },
+        "serverName": { "type": "string" },
+        "accountLogin": { "type": "string" },
+        "encryptedCredential": { "type": "string" },
+        "connectionStatus": { "type": "string", "enum": ["CONNECTED", "DISCONNECTED", "PENDING_BRIDGE", "ERROR"] },
+        "autoTradeActive": { "type": "boolean" },
+        "xauSymbol": { "type": "string" },
+        "btcSymbol": { "type": "string" },
+        "gbpSymbol": { "type": "string" },
+        "eurSymbol": { "type": "string" },
+        "jpySymbol": { "type": "string" },
+        "minLot": { "type": "number" },
+        "lotStep": { "type": "number" },
+        "maxLot": { "type": "number" },
+        "contractSizeXau": { "type": "number" },
+        "minStopDistancePts": { "type": "number" },
+        "bridgeEndpoint": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "brokerName", "platformType", "accountMode", "serverName",
+        "accountLogin", "encryptedCredential", "connectionStatus", "autoTradeActive",
+        "xauSymbol", "btcSymbol", "gbpSymbol", "eurSymbol", "jpySymbol",
+        "minLot", "lotStep", "maxLot", "contractSizeXau",
+        "minStopDistancePts", "bridgeEndpoint", "createdAt", "updatedAt"
+      ]
+    },
+    "TradingSignalRecord": {
+      "title": "TradingSignalRecord",
+      "description": "Published multi-timeframe trading signal with SL/TP levels, confluence scores, and immutable historical outcomes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "instrument": { "type": "string", "enum": ["XAU/USD", "BTC/USD", "GBP/USD", "EUR/USD", "USD/JPY"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "entryPrice": { "type": "number" },
+        "entryZoneLow": { "type": "number" },
+        "entryZoneHigh": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit1": { "type": "number" },
+        "takeProfit2": { "type": "number" },
+        "takeProfit3": { "type": "number" },
+        "riskRewardRatio": { "type": "number" },
+        "confidenceScore": { "type": "integer" },
+        "h4Trend": { "type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL"] },
+        "d1Trend": { "type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL"] },
+        "h1Trend": { "type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL"] },
+        "m15Confirmation": { "type": "string" },
+        "indicatorAgreement": { "type": "string" },
+        "structureExplanation": { "type": "string" },
+        "executionMode": { "type": "string", "enum": ["MANUAL", "AUTO_CLOUD"] },
+        "accountMode": { "type": "string", "enum": ["LIVE_MARKET", "DEMO", "REAL"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENTRY_REACHED", "TP1_HIT", "TP2_HIT", "TP3_HIT", "STOP_LOSS_HIT", "CANCELLED"] },
+        "pnlUsd": { "type": "number" },
+        "timeframePrimary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "instrument", "direction", "entryPrice", "entryZoneLow", "entryZoneHigh",
+        "stopLoss", "takeProfit1", "takeProfit2", "takeProfit3", "riskRewardRatio",
+        "confidenceScore", "h4Trend", "d1Trend", "h1Trend", "m15Confirmation",
+        "indicatorAgreement", "structureExplanation", "executionMode", "accountMode",
+        "status", "pnlUsd", "timeframePrimary", "createdAt", "updatedAt"
+      ]
+    },
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Verified manual or automated trade execution record separated by DEMO, REAL, and BACKTEST modes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "signalId": { "type": "string" },
+        "instrument": { "type": "string", "enum": ["XAU/USD", "BTC/USD", "GBP/USD", "EUR/USD", "USD/JPY"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "executionMode": { "type": "string", "enum": ["MANUAL", "AUTO_CLOUD"] },
+        "accountMode": { "type": "string", "enum": ["DEMO", "REAL", "BACKTEST"] },
+        "brokerName": { "type": "string" },
+        "lotSize": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "pnlUsd": { "type": "number" },
+        "riskRewardAchieved": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["OPEN", "WIN", "LOSS", "BREAKEVEN", "CANCELLED"] },
+        "timeframe": { "type": "string" },
+        "executionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "signalId", "instrument", "direction", "executionMode", "accountMode",
+        "brokerName", "lotSize", "entryPrice", "exitPrice", "stopLoss", "takeProfit",
+        "pnlUsd", "riskRewardAchieved", "outcome", "timeframe", "executionNote",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ExecutionLogRecord": {
+      "title": "ExecutionLogRecord",
+      "description": "Append-only cloud engine and risk-guard audit log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["SCAN", "SIGNAL", "AUTO_ORDER", "RISK_GUARD", "EMERGENCY_STOP", "BRIDGE_STATUS", "TRAILING_SL"] },
+        "instrument": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "CRITICAL"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "instrument", "severity", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfileConfig" },
+      "description": "User profile and automated cloud trading risk settings."
+    },
+    "/users/{userId}/instrumentConfigs/{instrumentId}": {
+      "schema": { "$ref": "#/entities/InstrumentTrailingConfig" },
+      "description": "Per-instrument trailing stop, break-even, profit-lock, and step trailing settings."
+    },
+    "/users/{userId}/brokers/{brokerId}": {
+      "schema": { "$ref": "#/entities/BrokerAccount" },
+      "description": "User's configured MT4/MT5/Official API broker accounts."
+    },
+    "/users/{userId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/TradingSignalRecord" },
+      "description": "User's tracked trading signals with immutable terminal statuses."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "User's manual and cloud-automated trade history and verified outcomes."
+    },
+    "/users/{userId}/executionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ExecutionLogRecord" },
+      "description": "Append-only cloud scanning, execution, trailing SL, and emergency stop audit logs."
+    }
+  }
+}

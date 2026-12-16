@@ -1,0 +1,371 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidInstrument(instrument) {
+      return instrument in ['XAU/USD', 'BTC/USD', 'GBP/USD', 'EUR/USD', 'USD/JPY'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 150)) &&
+             data.autoTradingEnabled is bool &&
+             data.lotMode in ['FIXED', 'RISK_PERCENT'] &&
+             data.fixedLotSize is number && data.fixedLotSize > 0.0 && data.fixedLotSize <= 100.0 &&
+             data.riskPercent is number && data.riskPercent >= 0.1 && data.riskPercent <= 10.0 &&
+             data.maxOpenTrades is int && data.maxOpenTrades >= 1 && data.maxOpenTrades <= 20 &&
+             data.maxDailyLossUsd is number && data.maxDailyLossUsd >= 10.0 && data.maxDailyLossUsd <= 100000.0 &&
+             data.maxDailyTrades is int && data.maxDailyTrades >= 1 && data.maxDailyTrades <= 100 &&
+             data.maxAllowedSpreadPips is number && data.maxAllowedSpreadPips >= 0.5 && data.maxAllowedSpreadPips <= 500.0 &&
+             data.breakEvenEnabled is bool &&
+             data.trailingStopEnabled is bool &&
+             data.partialTpEnabled is bool &&
+             data.confidenceThreshold is int && data.confidenceThreshold >= 50 && data.confidenceThreshold <= 95 &&
+             data.emergencyStopped is bool &&
+             data.cloudEngineUrl is string && data.cloudEngineUrl.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInstrumentTrailingConfig(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidInstrument(data.instrument) &&
+             data.autoTrailingEnabled is bool &&
+             data.breakEvenEnabled is bool &&
+             data.breakEvenTriggerPips is number && data.breakEvenTriggerPips >= 1.0 && data.breakEvenTriggerPips <= 50000.0 &&
+             data.breakEvenOffsetPips is number && data.breakEvenOffsetPips >= 0.0 && data.breakEvenOffsetPips <= 5000.0 &&
+             data.profitLockEnabled is bool &&
+             data.profitLockTriggerPips is number && data.profitLockTriggerPips >= 1.0 && data.profitLockTriggerPips <= 50000.0 &&
+             data.profitLockAmountPips is number && data.profitLockAmountPips >= 0.5 && data.profitLockAmountPips <= 50000.0 &&
+             data.stepTrailingEnabled is bool &&
+             data.stepTrailingDistancePips is number && data.stepTrailingDistancePips >= 1.0 && data.stepTrailingDistancePips <= 50000.0 &&
+             data.stepTrailingStepPips is number && data.stepTrailingStepPips >= 0.5 && data.stepTrailingStepPips <= 10000.0 &&
+             data.maxSpreadPips is number && data.maxSpreadPips >= 0.5 && data.maxSpreadPips <= 1000.0 &&
+             data.defaultLotSize is number && data.defaultLotSize >= 0.01 && data.defaultLotSize <= 100.0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBrokerAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.brokerName is string && data.brokerName.size() >= 1 && data.brokerName.size() <= 60 &&
+             data.platformType in ['MT4', 'MT5', 'OFFICIAL_API'] &&
+             data.accountMode in ['DEMO', 'LIVE'] &&
+             data.serverName is string && data.serverName.size() >= 1 && data.serverName.size() <= 120 &&
+             data.accountLogin is string && data.accountLogin.size() >= 1 && data.accountLogin.size() <= 60 &&
+             data.encryptedCredential is string && data.encryptedCredential.size() >= 1 && data.encryptedCredential.size() <= 1000 &&
+             data.connectionStatus in ['CONNECTED', 'DISCONNECTED', 'PENDING_BRIDGE', 'ERROR'] &&
+             data.autoTradeActive is bool &&
+             data.xauSymbol is string && data.xauSymbol.size() >= 1 && data.xauSymbol.size() <= 24 &&
+             data.btcSymbol is string && data.btcSymbol.size() >= 1 && data.btcSymbol.size() <= 24 &&
+             data.gbpSymbol is string && data.gbpSymbol.size() >= 1 && data.gbpSymbol.size() <= 24 &&
+             data.eurSymbol is string && data.eurSymbol.size() >= 1 && data.eurSymbol.size() <= 24 &&
+             data.jpySymbol is string && data.jpySymbol.size() >= 1 && data.jpySymbol.size() <= 24 &&
+             data.minLot is number && data.minLot >= 0.001 && data.minLot <= 10.0 &&
+             data.lotStep is number && data.lotStep >= 0.001 && data.lotStep <= 10.0 &&
+             data.maxLot is number && data.maxLot >= 0.01 && data.maxLot <= 1000.0 &&
+             data.contractSizeXau is number && data.contractSizeXau >= 1.0 && data.contractSizeXau <= 1000.0 &&
+             data.minStopDistancePts is number && data.minStopDistancePts >= 0.0 && data.minStopDistancePts <= 5000.0 &&
+             data.bridgeEndpoint is string && data.bridgeEndpoint.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTradingSignal(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidInstrument(data.instrument) &&
+             data.direction in ['BUY', 'SELL'] &&
+             data.entryPrice is number && data.entryPrice > 0.0 &&
+             data.entryZoneLow is number && data.entryZoneLow > 0.0 &&
+             data.entryZoneHigh is number && data.entryZoneHigh >= data.entryZoneLow &&
+             data.stopLoss is number && data.stopLoss > 0.0 &&
+             data.takeProfit1 is number && data.takeProfit1 > 0.0 &&
+             data.takeProfit2 is number && data.takeProfit2 > 0.0 &&
+             data.takeProfit3 is number && data.takeProfit3 > 0.0 &&
+             data.riskRewardRatio is number && data.riskRewardRatio >= 0.1 && data.riskRewardRatio <= 50.0 &&
+             data.confidenceScore is int && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+             data.h4Trend in ['BULLISH', 'BEARISH', 'NEUTRAL'] &&
+             data.d1Trend in ['BULLISH', 'BEARISH', 'NEUTRAL'] &&
+             data.h1Trend in ['BULLISH', 'BEARISH', 'NEUTRAL'] &&
+             data.m15Confirmation is string && data.m15Confirmation.size() >= 1 && data.m15Confirmation.size() <= 120 &&
+             data.indicatorAgreement is string && data.indicatorAgreement.size() >= 1 && data.indicatorAgreement.size() <= 200 &&
+             data.structureExplanation is string && data.structureExplanation.size() >= 1 && data.structureExplanation.size() <= 1000 &&
+             data.executionMode in ['MANUAL', 'AUTO_CLOUD'] &&
+             data.accountMode in ['LIVE_MARKET', 'DEMO', 'REAL'] &&
+             data.status in ['ACTIVE', 'ENTRY_REACHED', 'TP1_HIT', 'TP2_HIT', 'TP3_HIT', 'STOP_LOSS_HIT', 'CANCELLED'] &&
+             data.pnlUsd is number &&
+             data.timeframePrimary is string && data.timeframePrimary.size() >= 1 && data.timeframePrimary.size() <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTradeRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.signalId is string && data.signalId.size() <= 128 &&
+             isValidInstrument(data.instrument) &&
+             data.direction in ['BUY', 'SELL'] &&
+             data.executionMode in ['MANUAL', 'AUTO_CLOUD'] &&
+             data.accountMode in ['DEMO', 'REAL', 'BACKTEST'] &&
+             data.brokerName is string && data.brokerName.size() >= 1 && data.brokerName.size() <= 60 &&
+             data.lotSize is number && data.lotSize > 0.0 && data.lotSize <= 1000.0 &&
+             data.entryPrice is number && data.entryPrice > 0.0 &&
+             data.exitPrice is number && data.exitPrice >= 0.0 &&
+             data.stopLoss is number && data.stopLoss > 0.0 &&
+             data.takeProfit is number && data.takeProfit > 0.0 &&
+             data.pnlUsd is number &&
+             data.riskRewardAchieved is number &&
+             data.outcome in ['OPEN', 'WIN', 'LOSS', 'BREAKEVEN', 'CANCELLED'] &&
+             data.timeframe is string && data.timeframe.size() >= 1 && data.timeframe.size() <= 10 &&
+             data.executionNote is string && data.executionNote.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExecutionLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.eventType in ['SCAN', 'SIGNAL', 'AUTO_ORDER', 'RISK_GUARD', 'EMERGENCY_STOP', 'BRIDGE_STATUS', 'TRAILING_SL'] &&
+             data.instrument is string && data.instrument.size() >= 1 && data.instrument.size() <= 20 &&
+             data.severity in ['INFO', 'WARNING', 'CRITICAL'] &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'autoTradingEnabled', 'lotMode', 'fixedLotSize',
+                         'riskPercent', 'maxOpenTrades', 'maxDailyLossUsd', 'maxDailyTrades',
+                         'maxAllowedSpreadPips', 'breakEvenEnabled', 'trailingStopEnabled',
+                         'partialTpEnabled', 'confidenceThreshold', 'emergencyStopped',
+                         'cloudEngineUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'autoTradingEnabled', 'lotMode', 'fixedLotSize',
+                         'riskPercent', 'maxOpenTrades', 'maxDailyLossUsd', 'maxDailyTrades',
+                         'maxAllowedSpreadPips', 'breakEvenEnabled', 'trailingStopEnabled',
+                         'partialTpEnabled', 'confidenceThreshold', 'emergencyStopped',
+                         'cloudEngineUrl', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'autoTradingEnabled', 'lotMode', 'fixedLotSize',
+                         'riskPercent', 'maxOpenTrades', 'maxDailyLossUsd', 'maxDailyTrades',
+                         'maxAllowedSpreadPips', 'breakEvenEnabled', 'trailingStopEnabled',
+                         'partialTpEnabled', 'confidenceThreshold', 'emergencyStopped',
+                         'cloudEngineUrl', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Per-instrument trailing stop, break-even, profit-lock, and step trailing settings
+      match /instrumentConfigs/{instrumentId} {
+        allow get: if isOwner(userId) && isValidId(instrumentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(instrumentId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'instrument', 'autoTrailingEnabled', 'breakEvenEnabled',
+                           'breakEvenTriggerPips', 'breakEvenOffsetPips', 'profitLockEnabled',
+                           'profitLockTriggerPips', 'profitLockAmountPips', 'stepTrailingEnabled',
+                           'stepTrailingDistancePips', 'stepTrailingStepPips', 'maxSpreadPips',
+                           'defaultLotSize', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'instrument', 'autoTrailingEnabled', 'breakEvenEnabled',
+                           'breakEvenTriggerPips', 'breakEvenOffsetPips', 'profitLockEnabled',
+                           'profitLockTriggerPips', 'profitLockAmountPips', 'stepTrailingEnabled',
+                           'stepTrailingDistancePips', 'stepTrailingStepPips', 'maxSpreadPips',
+                           'defaultLotSize', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidInstrumentTrailingConfig(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(instrumentId) &&
+                         isValidInstrumentTrailingConfig(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().instrument == existing().instrument &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'autoTrailingEnabled', 'breakEvenEnabled',
+                           'breakEvenTriggerPips', 'breakEvenOffsetPips', 'profitLockEnabled',
+                           'profitLockTriggerPips', 'profitLockAmountPips', 'stepTrailingEnabled',
+                           'stepTrailingDistancePips', 'stepTrailingStepPips', 'maxSpreadPips',
+                           'defaultLotSize', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(instrumentId);
+      }
+
+      match /brokers/{brokerId} {
+        allow get: if isOwner(userId) && isValidId(brokerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(brokerId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'brokerName', 'platformType', 'accountMode', 'serverName',
+                           'accountLogin', 'encryptedCredential', 'connectionStatus', 'autoTradeActive',
+                           'xauSymbol', 'btcSymbol', 'gbpSymbol', 'eurSymbol', 'jpySymbol',
+                           'minLot', 'lotStep', 'maxLot', 'contractSizeXau',
+                           'minStopDistancePts', 'bridgeEndpoint', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'brokerName', 'platformType', 'accountMode', 'serverName',
+                           'accountLogin', 'encryptedCredential', 'connectionStatus', 'autoTradeActive',
+                           'xauSymbol', 'btcSymbol', 'gbpSymbol', 'eurSymbol', 'jpySymbol',
+                           'minLot', 'lotStep', 'maxLot', 'contractSizeXau',
+                           'minStopDistancePts', 'bridgeEndpoint', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBrokerAccount(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(brokerId) &&
+                         isValidBrokerAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'connectionStatus', 'autoTradeActive', 'updatedAt'
+                           ]) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'brokerName', 'platformType', 'accountMode', 'serverName',
+                             'accountLogin', 'encryptedCredential', 'connectionStatus', 'autoTradeActive',
+                             'xauSymbol', 'btcSymbol', 'gbpSymbol', 'eurSymbol', 'jpySymbol',
+                             'minLot', 'lotStep', 'maxLot', 'contractSizeXau',
+                             'minStopDistancePts', 'bridgeEndpoint', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(brokerId);
+      }
+
+      match /signals/{signalId} {
+        allow get: if isOwner(userId) && isValidId(signalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(signalId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'instrument', 'direction', 'entryPrice', 'entryZoneLow', 'entryZoneHigh',
+                           'stopLoss', 'takeProfit1', 'takeProfit2', 'takeProfit3', 'riskRewardRatio',
+                           'confidenceScore', 'h4Trend', 'd1Trend', 'h1Trend', 'm15Confirmation',
+                           'indicatorAgreement', 'structureExplanation', 'executionMode', 'accountMode',
+                           'status', 'pnlUsd', 'timeframePrimary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'instrument', 'direction', 'entryPrice', 'entryZoneLow', 'entryZoneHigh',
+                           'stopLoss', 'takeProfit1', 'takeProfit2', 'takeProfit3', 'riskRewardRatio',
+                           'confidenceScore', 'h4Trend', 'd1Trend', 'h1Trend', 'm15Confirmation',
+                           'indicatorAgreement', 'structureExplanation', 'executionMode', 'accountMode',
+                           'status', 'pnlUsd', 'timeframePrimary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTradingSignal(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(signalId) &&
+                         isValidTradingSignal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         !(existing().status in ['TP3_HIT', 'STOP_LOSS_HIT', 'CANCELLED']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'pnlUsd', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /trades/{tradeId} {
+        allow get: if isOwner(userId) && isValidId(tradeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(tradeId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'signalId', 'instrument', 'direction', 'executionMode', 'accountMode',
+                           'brokerName', 'lotSize', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit',
+                           'pnlUsd', 'riskRewardAchieved', 'outcome', 'timeframe', 'executionNote',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'signalId', 'instrument', 'direction', 'executionMode', 'accountMode',
+                           'brokerName', 'lotSize', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit',
+                           'pnlUsd', 'riskRewardAchieved', 'outcome', 'timeframe', 'executionNote',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTradeRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(tradeId) &&
+                         isValidTradeRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().outcome == 'OPEN' &&
+                         (
+                           // Action: Trailing SL / Break-Even / Profit-Lock adjustment on OPEN trade
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'stopLoss', 'executionNote', 'updatedAt'
+                           ]) ||
+                           // Action: Finalize OPEN trade outcome
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'exitPrice', 'pnlUsd', 'riskRewardAchieved', 'outcome', 'executionNote', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if false;
+      }
+
+      match /executionLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'eventType', 'instrument', 'severity', 'message', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'eventType', 'instrument', 'severity', 'message', 'createdAt'
+                         ]) &&
+                         isValidExecutionLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
