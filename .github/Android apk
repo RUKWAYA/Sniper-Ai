@@ -1,0 +1,82 @@
+
+name: SNIPER AI - Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build SNIPER AI APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Find Android project
+        id: android
+        shell: bash
+        run: |
+          WRAPPER=$(find . -type f -name gradlew \
+            -not -path '*/node_modules/*' \
+            -not -path '*/.git/*' | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: No Gradle wrapper found."
+            echo "Inspect the repository and configure its Android build first."
+            exit 1
+          fi
+
+          ANDROID_DIR=$(dirname "$WRAPPER")
+          echo "dir=$ANDROID_DIR" >> "$GITHUB_OUTPUT"
+          echo "Found Android project: $ANDROID_DIR"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        working-directory: ${{ steps.android.outputs.dir }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Find and prepare APK
+        shell: bash
+        run: |
+          APK=$(find "${{ steps.android.outputs.dir }}" \
+            -type f -path '*/build/outputs/apk/*/*.apk' \
+            | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          mkdir -p release
+          cp "$APK" release/SNIPER-AI.apk
+
+          test -s release/SNIPER-AI.apk
+          echo "APK successfully generated."
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SNIPER-AI
+          path: release/SNIPER-AI.apk
+          if-no-files-found: error
+          retention-days: 14
