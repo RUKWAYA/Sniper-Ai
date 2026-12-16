@@ -109,9 +109,7 @@ jobs:
         working-directory: ${{ steps.detect_android.outputs.android_dir }}
         run: ${{ steps.gradle_exec.outputs.cmd }} --no-daemon :app:dependencies --configuration debugRuntimeClasspath > /dev/null
 
-      - name: Check for build errors
-        working-directory: ${{ steps.detect_android.outputs.android_dir }}
-        run: ${{ steps.gradle_exec.outputs.cmd }} --no-daemon :app:compileDebugKotlin --stacktrace --info
+
 
       - name: Build Android Debug APK and verify output
         id: build_debug_apk
