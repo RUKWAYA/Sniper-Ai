@@ -142,6 +142,7 @@ private fun SniperMainShell(
     val nextScanAtMs by viewModel.nextScanAtMs.collectAsStateWithLifecycle()
     val actionBanner by viewModel.actionBanner.collectAsStateWithLifecycle()
     val firestoreError by viewModel.firestoreError.collectAsStateWithLifecycle()
+    val whatsAppNumber by viewModel.whatsAppNumber.collectAsStateWithLifecycle()
 
     var currentDest by remember { mutableStateOf(SniperDestination.DASHBOARD) }
     var showMoreSheet by remember { mutableStateOf(false) }
@@ -319,7 +320,9 @@ private fun SniperMainShell(
                             onEmergencyStop = viewModel::emergencyStopAllTrading,
                             onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
                             onNavigateToChart = { currentDest = SniperDestination.LIVE_CHART },
-                            onNavigateToTechnical = { currentDest = SniperDestination.TECHNICAL_ANALYSIS }
+                            onNavigateToTechnical = { currentDest = SniperDestination.TECHNICAL_ANALYSIS },
+                            whatsAppNumber = whatsAppNumber,
+                            onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber
                         )
 
                         SniperDestination.SIGNALS -> SignalsScreen(
@@ -359,7 +362,9 @@ private fun SniperMainShell(
                             onToggleBrokerAutoTrade = viewModel::toggleBrokerAutoTrade,
                             onDisconnectBroker = viewModel::disconnectBroker,
                             onUpdateProfile = viewModel::updateProfileSettings,
-                            onSaveTrailingConfig = viewModel::saveInstrumentTrailingConfig
+                            onSaveTrailingConfig = viewModel::saveInstrumentTrailingConfig,
+                            whatsAppNumber = whatsAppNumber,
+                            onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber
                         )
 
                         SniperDestination.BROKER_ACCOUNTS -> BrokerAccountsScreen(
@@ -388,6 +393,8 @@ private fun SniperMainShell(
                             userEmail = userEmail,
                             onUpdateProfile = viewModel::updateProfileSettings,
                             onRefreshMarkets = viewModel::refreshAllMarkets,
+                            whatsAppNumber = whatsAppNumber,
+                            onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber,
                             onSignInWithGoogle = {
                                 onGoogleSignInClicked(
                                     context = context,

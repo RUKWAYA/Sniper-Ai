@@ -161,6 +161,15 @@ class SniperViewModel(
         guestStore.executionLogs
     }
 
+    val whatsAppNumber: StateFlow<String> = guestStore.whatsAppNumber
+
+    fun updateWhatsAppNumber(number: String) {
+        viewModelScope.launch {
+            guestStore.updateWhatsAppNumber(number)
+            _actionBanner.value = "WhatsApp contact updated to ${number.trim()}"
+        }
+    }
+
     init {
         if (repository != null && !currentUserId.isNullOrBlank()) {
             viewModelScope.launch {

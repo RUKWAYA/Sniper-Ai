@@ -46,7 +46,9 @@ fun DashboardScreen(
     onEmergencyStop: () -> Unit,
     onResumeEmergencyStop: () -> Unit,
     onNavigateToChart: () -> Unit,
-    onNavigateToTechnical: () -> Unit
+    onNavigateToTechnical: () -> Unit,
+    whatsAppNumber: String = "+1234567890",
+    onUpdateWhatsAppNumber: ((String) -> Unit)? = null
 ) {
     val nowMs = rememberLiveClockMs()
     val scanRemainingStr = formatCountdownMs(nextScanAtMs - nowMs)
@@ -484,6 +486,14 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
+
+        // WhatsApp EA Store & VIP Updates Card
+        item {
+            WhatsAppEaStoreCard(
+                whatsAppNumber = whatsAppNumber,
+                onUpdateWhatsAppNumber = onUpdateWhatsAppNumber
+            )
         }
 
         // Active Published Signals Count + Latest Published Timestamp

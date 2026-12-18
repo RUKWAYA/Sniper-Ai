@@ -24,7 +24,11 @@ class GuestLocalStore(private val context: Context? = null) {
 
     private val KEY_PROFILE_JSON = stringPreferencesKey("guest_profile_json")
     private val KEY_BROKERS_JSON = stringPreferencesKey("guest_brokers_json")
+    private val KEY_WHATSAPP_NUMBER = stringPreferencesKey("guest_whatsapp_number")
     private val KEY_TRAILING_PREFIX = "guest_trailing_"
+
+    private val _whatsAppNumber = MutableStateFlow("+255786659188")
+    val whatsAppNumber: StateFlow<String> = _whatsAppNumber.asStateFlow()
 
     private val _profile = MutableStateFlow(
         UserProfileConfig(
@@ -73,6 +77,9 @@ class GuestLocalStore(private val context: Context? = null) {
                     prefs[KEY_BROKERS_JSON]?.let { json ->
                         runCatching { decodeBrokers(json) }.getOrNull()?.let { _brokers.value = it }
                     }
+                    prefs[KEY_WHATSAPP_NUMBER]?.let { num ->
+                        if (num.isNotBlank()) _whatsAppNumber.value = num
+                    }
                     val loadedConfigs = Instrument.entries.associateWith { inst ->
                         val raw = prefs[stringPreferencesKey("$KEY_TRAILING_PREFIX${inst.docKey}")]
                         raw?.let { runCatching { decodeTrailing(it, inst) }.getOrNull() }
@@ -80,6 +87,16 @@ class GuestLocalStore(private val context: Context? = null) {
                     }
                     _instrumentConfigs.value = loadedConfigs
                 }
+            }
+        }
+    }
+
+    suspend fun updateWhatsAppNumber(number: String) {
+        val clean = number.trim()
+        if (clean.isNotBlank()) {
+            _whatsAppNumber.value = clean
+            context?.sniperGuestDataStore?.edit { prefs ->
+                prefs[KEY_WHATSAPP_NUMBER] = clean
             }
         }
     }

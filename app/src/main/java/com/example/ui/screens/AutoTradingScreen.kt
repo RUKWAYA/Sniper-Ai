@@ -39,6 +39,7 @@ import com.example.data.firebase.UserProfileConfig
 import com.example.domain.model.Instrument
 import com.example.ui.components.InstrumentSelectorRow
 import com.example.ui.components.SniperSurfaceCard
+import com.example.ui.components.WhatsAppEaStoreCard
 import com.example.ui.components.formatCountdownMs
 import com.example.ui.components.formatLiveClock
 import com.example.ui.components.formatSignalTimestamp
@@ -72,7 +73,9 @@ fun AutoTradingScreen(
     onToggleBrokerAutoTrade: (BrokerAccount) -> Unit,
     onDisconnectBroker: (String) -> Unit,
     onUpdateProfile: (Map<String, Any>) -> Unit,
-    onSaveTrailingConfig: (InstrumentTrailingConfig) -> Unit
+    onSaveTrailingConfig: (InstrumentTrailingConfig) -> Unit,
+    whatsAppNumber: String = "+1234567890",
+    onUpdateWhatsAppNumber: ((String) -> Unit)? = null
 ) {
     val isBotRunning = profile.autoTradingEnabled && !profile.emergencyStopped
     val activeBroker = brokers.firstOrNull { it.autoTradeActive } ?: brokers.firstOrNull()
@@ -245,6 +248,14 @@ fun AutoTradingScreen(
                     }
                 }
             }
+        }
+
+        // WhatsApp EA Store & VIP Updates Card
+        item {
+            WhatsAppEaStoreCard(
+                whatsAppNumber = whatsAppNumber,
+                onUpdateWhatsAppNumber = onUpdateWhatsAppNumber
+            )
         }
 
         // 2. INLINE MT4 / MT5 BROKER SERVER, ID & PASSWORD CONNECTION

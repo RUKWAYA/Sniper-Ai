@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -9,9 +13,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,6 +35,7 @@ import com.example.domain.model.Instrument
 import com.example.domain.model.SignalStrength
 import com.example.domain.model.Timeframe
 import com.example.domain.model.TradeAction
+import java.net.URLEncoder
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -359,3 +369,256 @@ fun calculateSignalWindowRemainingMs(
     val expiresAtMs = publishedOrDetectedMs + windowMinutes.toLong() * 60_000L
     return (expiresAtMs - nowMs).coerceAtLeast(0L)
 }
+
+fun launchWhatsApp(context: Context, rawNumber: String, message: String) {
+    val cleanDigits = rawNumber.filter { it.isDigit() }
+    val encoded = URLEncoder.encode(message, "UTF-8")
+    val uri = if (cleanDigits.isNotEmpty()) {
+        Uri.parse("https://wa.me/$cleanDigits?text=$encoded")
+    } else {
+        Uri.parse("https://wa.me/?text=$encoded")
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching {
+        context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "Could not open WhatsApp. Please ensure WhatsApp or a web browser is installed.", Toast.LENGTH_LONG).show()
+    }
+}
+
+@Composable
+fun WhatsAppNumberEditDialog(
+    currentNumber: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var textVal by remember(currentNumber) { mutableStateOf(currentNumber) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Update WhatsApp Phone Number") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Enter your direct WhatsApp contact number including country code (e.g. +1234567890 or +255...):",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+                OutlinedTextField(
+                    value = textVal,
+                    onValueChange = { textVal = it },
+                    label = { Text("WhatsApp Phone Number") },
+                    placeholder = { Text("+1234567890") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("whatsapp_number_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(textVal.trim())
+                    onDismiss()
+                },
+                modifier = Modifier.testTag("save_whatsapp_number_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = GoldChampagne, contentColor = ObsidianBg)
+            ) {
+                Text("Save Number", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun WhatsAppEaStoreCard(
+    whatsAppNumber: String,
+    onUpdateWhatsAppNumber: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var showEditDialog by remember { mutableStateOf(false) }
+
+    if (showEditDialog && onUpdateWhatsAppNumber != null) {
+        WhatsAppNumberEditDialog(
+            currentNumber = whatsAppNumber,
+            onDismiss = { showEditDialog = false },
+            onSave = { newNum ->
+                onUpdateWhatsAppNumber(newNum)
+                showEditDialog = false
+            }
+        )
+    }
+
+    SniperSurfaceCard(
+        modifier = modifier,
+        borderColor = BullEmerald.copy(alpha = 0.6f)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Chat,
+                    contentDescription = "WhatsApp Desk",
+                    tint = BullEmerald,
+                    modifier = Modifier.size(24.dp)
+                )
+                Column {
+                    Text(
+                        "OFFICIAL WHATSAPP & EA STORE",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = GoldChampagne,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Direct Developer Channel & MT4/MT5 Automated Bots",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary
+                    )
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = BullEmeraldContainer
+            ) {
+                Text(
+                    text = "VERIFIED",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BullEmerald,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Text(
+            "Contact our development desk on WhatsApp to buy our proprietary automated MT4/MT5 Expert Advisors (EAs), request custom features, or get instant assistance on new version updates.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextPrimary
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Product Catalog Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SuggestionChip(
+                onClick = {
+                    launchWhatsApp(
+                        context,
+                        whatsAppNumber,
+                        "Hello! I am interested in purchasing your automated Sniper Gold Scalper EA (MT4/MT5). Please provide pricing and broker compatibility."
+                    )
+                },
+                label = { Text("Gold Scalper EA (MT4/MT5)", color = GoldChampagne) }
+            )
+            SuggestionChip(
+                onClick = {
+                    launchWhatsApp(
+                        context,
+                        whatsAppNumber,
+                        "Hello! I want information on the Sniper Bitcoin Momentum EA. How does it handle volatility and risk?"
+                    )
+                },
+                label = { Text("BTC Momentum EA", color = CyanTelemetry) }
+            )
+            SuggestionChip(
+                onClick = {
+                    launchWhatsApp(
+                        context,
+                        whatsAppNumber,
+                        "Hello! I am interested in your Multi-Asset Trend Hunter EA with automated trailing stops."
+                    )
+                },
+                label = { Text("Trend Hunter EA", color = BullEmerald) }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = {
+                    launchWhatsApp(
+                        context,
+                        whatsAppNumber,
+                        "Hello! I would like to purchase your Sniper automated trading EA for MT4/MT5. Please send pricing, license details, and setup instructions."
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("buy_ea_whatsapp_button"),
+                colors = ButtonDefaults.buttonColors(containerColor = BullEmerald, contentColor = ObsidianBg)
+            ) {
+                Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Buy EA", fontWeight = FontWeight.Bold)
+            }
+
+            OutlinedButton(
+                onClick = {
+                    launchWhatsApp(
+                        context,
+                        whatsAppNumber,
+                        "Hello! I am using the Sniper AI app and would like more information about the latest version, new features, and updates."
+                    )
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("new_version_whatsapp_button"),
+                border = BorderStroke(1.dp, GoldChampagne)
+            ) {
+                Icon(Icons.Filled.Smartphone, contentDescription = null, modifier = Modifier.size(18.dp), tint = GoldChampagne)
+                Spacer(Modifier.width(6.dp))
+                Text("New Version", color = GoldChampagne, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "WhatsApp: $whatsAppNumber",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+            if (onUpdateWhatsAppNumber != null) {
+                TextButton(
+                    onClick = { showEditDialog = true },
+                    modifier = Modifier.testTag("edit_whatsapp_number_button")
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit Number", modifier = Modifier.size(14.dp), tint = GoldChampagne)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Change Number", style = MaterialTheme.typography.labelSmall, color = GoldChampagne)
+                }
+            }
+        }
+    }
+}
+

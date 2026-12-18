@@ -27,6 +27,7 @@ import com.example.domain.model.Instrument
 import com.example.domain.model.Timeframe
 import com.example.ui.TradingStatisticsSummary
 import com.example.ui.components.SniperSurfaceCard
+import com.example.ui.components.WhatsAppEaStoreCard
 import com.example.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -416,7 +417,9 @@ fun SettingsScreen(
     onUpdateProfile: (Map<String, Any>) -> Unit,
     onRefreshMarkets: () -> Unit,
     onSignInWithGoogle: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    whatsAppNumber: String = "+1234567890",
+    onUpdateWhatsAppNumber: (String) -> Unit = {}
 ) {
     var cloudUrl by remember(profile.cloudEngineUrl) { mutableStateOf(profile.cloudEngineUrl) }
     var threshold by remember(profile.confidenceThreshold) { mutableFloatStateOf(profile.confidenceThreshold.toFloat()) }
@@ -512,6 +515,14 @@ fun SettingsScreen(
                     Text("Save & Test Cloud Bridge", fontWeight = FontWeight.Bold)
                 }
             }
+        }
+
+        // WhatsApp EA Store & VIP Channel
+        item {
+            WhatsAppEaStoreCard(
+                whatsAppNumber = whatsAppNumber,
+                onUpdateWhatsAppNumber = onUpdateWhatsAppNumber
+            )
         }
 
         item {
