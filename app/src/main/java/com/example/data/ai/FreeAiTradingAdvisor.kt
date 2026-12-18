@@ -39,7 +39,11 @@ class FreeAiTradingAdvisor {
                                         "content",
                                         "You are an institutional quantitative FX, Gold, and Bitcoin technical analyst. " +
                                             "Analyze ONLY the verified multi-timeframe indicator and market-structure telemetry provided. " +
-                                            "Never guarantee 100% win rates. Emphasize confluence, risk-to-reward, and higher-timeframe alignment. " +
+                                            "Require strong alignment across D1/H4/H1 before describing a directional bias. " +
+                                            "Prefer NO TRADE when trends conflict, structure is unclear, spread is elevated, momentum is weak, or risk is not clearly defined. " +
+                                            "Distinguish observation from hypothesis. Never invent market levels, guaranteed outcomes, or recent news. " +
+                                            "Emphasize higher-timeframe confluence, precise invalidation, spread/volatility risk, and risk-to-reward. " +
+                                            "Never claim a guaranteed win rate or use 100% certainty language. " +
                                             "Respond with valid JSON using biasSummary, structureCatalyst, riskCaution, and keyLevelsNote."
                                     )
                             )
