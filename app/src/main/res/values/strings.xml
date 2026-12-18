@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Sniper AI</string>
+    <string name="default_web_client_id"></string>
 </resources>
