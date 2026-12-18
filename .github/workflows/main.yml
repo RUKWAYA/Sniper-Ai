@@ -84,6 +84,17 @@ jobs:
             printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
           elif [ -f debug.keystore.base64 ]; then
             base64 --decode debug.keystore.base64 > debug.keystore
+          else
+            echo "ANDROID_DEBUG_KEYSTORE_BASE64 not set; generating a temporary CI debug keystore."
+            keytool -genkeypair \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keystore debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
           fi
 
       - name: Prepare Gradle command and wrapper
