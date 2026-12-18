@@ -149,7 +149,7 @@ data class MultiTimeframeSnapshot(
     val lastScanTimestampMs: Long
 )
 
-data class GeminiMarketInsight(
+data class AiMarketInsight(
     val biasSummary: String,
     val structureCatalyst: String,
     val riskCaution: String,

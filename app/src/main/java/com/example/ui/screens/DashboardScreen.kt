@@ -433,7 +433,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Gemini AI Quantitative Commentary Card
+            // Free AI Quantitative Commentary Card
             item {
                 SniperSurfaceCard(borderColor = CyanTelemetry.copy(alpha = 0.45f)) {
                     Row(

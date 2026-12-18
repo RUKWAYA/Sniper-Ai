@@ -3,7 +3,7 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.ai.GeminiTradingAdvisor
+import com.example.data.ai.FreeAiTradingAdvisor
 import com.example.data.broker.CloudBridgeStatus
 import com.example.data.broker.CloudExecutionClient
 import com.example.data.broker.CredentialCipher
@@ -35,7 +35,7 @@ sealed interface MarketUiState {
 sealed interface AiInsightState {
     data object Idle : AiInsightState
     data object Loading : AiInsightState
-    data class Success(val insight: GeminiMarketInsight) : AiInsightState
+    data class Success(val insight: AiMarketInsight) : AiInsightState
     data class Error(val message: String) : AiInsightState
 }
 
@@ -64,7 +64,7 @@ class SniperViewModel(
     private val currentUserId: String?,
     private val guestStore: GuestLocalStore,
     private val marketDataService: MarketDataService = MarketDataService(),
-    private val geminiAdvisor: GeminiTradingAdvisor = GeminiTradingAdvisor(),
+    private val freeAiAdvisor: FreeAiTradingAdvisor = FreeAiTradingAdvisor(),
     private val cloudClient: CloudExecutionClient = CloudExecutionClient(),
     private val autoStartLoop: Boolean = true
 ) : ViewModel() {
@@ -386,10 +386,10 @@ class SniperViewModel(
         }
     }
 
-    fun requestGeminiInsight(snapshot: MultiTimeframeSnapshot) {
+    fun requestAiInsight(snapshot: MultiTimeframeSnapshot) {
         viewModelScope.launch {
             _aiState.value = AiInsightState.Loading
-            geminiAdvisor.analyzeSnapshot(snapshot)
+            freeAiAdvisor.analyzeSnapshot(snapshot)
                 .onSuccess { _aiState.value = AiInsightState.Success(it) }
                 .onFailure { err -> _aiState.value = AiInsightState.Error(err.localizedMessage ?: "AI insight failed") }
         }

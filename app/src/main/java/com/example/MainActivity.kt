@@ -322,7 +322,7 @@ private fun SniperMainShell(
                             signals = signals,
                             onSelectInstrument = viewModel::selectInstrument,
                             onRefreshMarkets = viewModel::refreshAllMarkets,
-                            onRequestAiInsight = viewModel::requestGeminiInsight,
+                            onRequestAiInsight = viewModel::requestAiInsight,
                             onPublishCandidate = viewModel::publishCurrentSignal,
                             onEmergencyStop = viewModel::emergencyStopAllTrading,
                             onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,

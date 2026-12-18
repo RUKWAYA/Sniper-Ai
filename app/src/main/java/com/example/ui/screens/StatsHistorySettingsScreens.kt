@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -420,6 +423,7 @@ fun SettingsScreen(
 ) {
     var cloudUrl by remember(profile.cloudEngineUrl) { mutableStateOf(profile.cloudEngineUrl) }
     var threshold by remember(profile.confidenceThreshold) { mutableFloatStateOf(profile.confidenceThreshold.toFloat()) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
@@ -523,6 +527,28 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
+            }
+        }
+
+        item {
+            SniperSurfaceCard {
+                Text("MORE INFO", style = MaterialTheme.typography.titleSmall, color = CyanTelemetry, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "WhatsApp: 0786659188",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = GoldChampagne
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/2786659188"))
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Chat on WhatsApp", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
