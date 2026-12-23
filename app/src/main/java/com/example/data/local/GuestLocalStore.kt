@@ -60,7 +60,7 @@ class GuestLocalStore(private val context: Context? = null) {
                 eventType = "RISK_GUARD",
                 instrument = "ALL",
                 severity = "INFO",
-                message = "Instant Terminal Mode active. Connect MT4/MT5 Server, ID & Password on the Auto tab to arm bot.",
+                message = "Instant Local Mode active. Connect MT4/MT5 Server, ID & Password on the Auto tab to arm bot.",
                 createdAt = Timestamp.now()
             )
         )

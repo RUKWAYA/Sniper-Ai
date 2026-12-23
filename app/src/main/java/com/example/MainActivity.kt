@@ -48,11 +48,10 @@ enum class SniperDestination(
     val icon: ImageVector,
     val testTag: String
 ) {
-    DASHBOARD("Terminal", "Terminal", Icons.Filled.Dashboard, "nav_dashboard"),
+    DASHBOARD("Dashboard", "Dashboard", Icons.Filled.Dashboard, "nav_dashboard"),
     SIGNALS("Signals", "Signals", Icons.Filled.Bolt, "nav_signals"),
-    TECHNICAL_ANALYSIS("Technical Analysis", "Analysis", Icons.Filled.Analytics, "nav_technical"),
-    AUTO_TRADING("Auto Trading", "Auto", Icons.Filled.Tune, "nav_auto_trading"),
-    LIVE_CHART("Live Chart", "Chart", Icons.Filled.ShowChart, "nav_live_chart"),
+    TECHNICAL_ANALYSIS("SMC & Fibonacci", "SMC & Fibo", Icons.Filled.Analytics, "nav_technical"),
+    LIVE_CHART("TradingView Chart", "TradingView", Icons.Filled.ShowChart, "nav_live_chart"),
     BROKER_ACCOUNTS("Broker Accounts", "Brokers", Icons.Filled.AccountBalance, "nav_brokers"),
     STATISTICS("Performance Stats", "Stats", Icons.Filled.BarChart, "nav_stats"),
     TRADE_HISTORY("Trade History & Logs", "History", Icons.Filled.History, "nav_history"),
@@ -165,12 +164,11 @@ private fun SniperMainShell(
             SniperDestination.DASHBOARD,
             SniperDestination.SIGNALS,
             SniperDestination.TECHNICAL_ANALYSIS,
-            SniperDestination.AUTO_TRADING
+            SniperDestination.LIVE_CHART
         )
     }
     val secondaryTabs = remember {
         listOf(
-            SniperDestination.LIVE_CHART,
             SniperDestination.BROKER_ACCOUNTS,
             SniperDestination.STATISTICS,
             SniperDestination.TRADE_HISTORY,
@@ -347,24 +345,6 @@ private fun SniperMainShell(
                             marketState = marketState,
                             onSelectInstrument = viewModel::selectInstrument,
                             onSelectTimeframe = viewModel::selectTimeframe
-                        )
-
-                        SniperDestination.AUTO_TRADING -> AutoTradingScreen(
-                            profile = profile,
-                            instrumentConfigs = instrumentConfigs,
-                            brokers = brokers,
-                            executionLogs = executionLogs,
-                            bridgeStatus = bridgeStatus,
-                            nextScanAtMs = nextScanAtMs,
-                            onStartAutoBot = viewModel::startAutoBot,
-                            onStopAutoBot = viewModel::stopAutoBot,
-                            onConnectBroker = viewModel::connectBrokerAccount,
-                            onToggleBrokerAutoTrade = viewModel::toggleBrokerAutoTrade,
-                            onDisconnectBroker = viewModel::disconnectBroker,
-                            onUpdateProfile = viewModel::updateProfileSettings,
-                            onSaveTrailingConfig = viewModel::saveInstrumentTrailingConfig,
-                            whatsAppNumber = whatsAppNumber,
-                            onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber
                         )
 
                         SniperDestination.BROKER_ACCOUNTS -> BrokerAccountsScreen(

@@ -43,6 +43,25 @@ enum class Timeframe(
     W1("W1", "Weekly", "Major market direction", 0.15, 10080)
 }
 
+fun Instrument.tradingViewSymbol(): String = when (this) {
+    Instrument.XAU_USD -> "OANDA:XAUUSD"
+    Instrument.BTC_USD -> "BINANCE:BTCUSDT"
+    Instrument.GBP_USD -> "FX:GBPUSD"
+    Instrument.EUR_USD -> "FX:EURUSD"
+    Instrument.USD_JPY -> "FX:USDJPY"
+}
+
+fun Timeframe.tradingViewInterval(): String = when (this) {
+    Timeframe.M1 -> "1"
+    Timeframe.M5 -> "5"
+    Timeframe.M15 -> "15"
+    Timeframe.M30 -> "30"
+    Timeframe.H1 -> "60"
+    Timeframe.H4 -> "240"
+    Timeframe.D1 -> "D"
+    Timeframe.W1 -> "W"
+}
+
 enum class TradeAction { BUY, SELL, NEUTRAL }
 enum class MovementDirection { UP, DOWN, FLAT }
 enum class SignalStrength(val label: String) {

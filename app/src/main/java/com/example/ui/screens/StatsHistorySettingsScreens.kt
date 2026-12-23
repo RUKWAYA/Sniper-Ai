@@ -459,7 +459,7 @@ fun SettingsScreen(
                     Text("INSTANT LOCAL MODE (NO LOGIN)", style = MaterialTheme.typography.titleSmall, color = CyanTelemetry, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "You have full access to live quotes, 16 indicators, charts, AI insights, and trailing stops without signing in. Connect Google anytime to sync signals, trades, and broker configs across devices.",
+                        "You have full access to live quotes, SMC & Fibo confluence, charts, AI insights, and trailing stops without signing in. Connect Google anytime to sync signals, trades, and broker configs across devices.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )

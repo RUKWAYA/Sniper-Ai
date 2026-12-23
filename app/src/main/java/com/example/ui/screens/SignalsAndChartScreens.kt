@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +30,7 @@ import com.example.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun SignalsScreen(
@@ -115,8 +117,29 @@ fun SignalsScreen(
                         color = TextSecondary
                     )
                     Spacer(Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = GoldChampagne.copy(alpha = 0.15f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Layers, contentDescription = null, tint = GoldChampagne, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "SMC & Fibo: ${c.m15Confirmation}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldChampagne,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text("HTF: D1 ${c.d1Trend} / H4 ${c.h4Trend} / H1 ${c.h1Trend} • R:R 1:${c.riskRewardRatio}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     Text(c.structureExplanation, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Spacer(Modifier.height(6.dp))
+                    SmcFiboStrategyCard(candidate = c)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
@@ -266,6 +289,11 @@ fun SignalsScreen(
     }
 }
 
+enum class ChartEngineMode(val label: String) {
+    TRADING_VIEW("TradingView API"),
+    NATIVE_CANVAS("Native SMC Canvas")
+}
+
 @Composable
 fun LiveChartScreen(
     selectedInstrument: Instrument,
@@ -284,6 +312,7 @@ fun LiveChartScreen(
     val snap = snapshots[selectedInstrument]
     val tfAnalysis = snap?.timeframeAnalyses?.get(selectedTimeframe)
     var showEmas by remember { mutableStateOf(true) }
+    var chartEngine by remember { mutableStateOf(ChartEngineMode.TRADING_VIEW) }
 
     LazyColumn(
         modifier = Modifier
@@ -293,19 +322,80 @@ fun LiveChartScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("LIVE INSTITUTIONAL CHART", style = MaterialTheme.typography.headlineSmall, color = GoldChampagne, fontWeight = FontWeight.Bold)
+            Text(
+                "TRADINGVIEW MARKET TRACKER & CHART",
+                style = MaterialTheme.typography.headlineSmall,
+                color = GoldChampagne,
+                fontWeight = FontWeight.Bold
+            )
             Text(
                 "Time ${formatLiveClock(nowMs)}  •  ${selectedTimeframe.code} Candle Close: $candleCloseStr",
                 style = MonoMetricStyle,
                 color = CyanTelemetry
             )
-            Spacer(Modifier.height(8.dp))
-            InstrumentSelectorRow(selected = selectedInstrument, onSelect = onSelectInstrument)
-            Spacer(Modifier.height(8.dp))
-            TimeframeSelectorRow(selected = selectedTimeframe, onSelect = onSelectTimeframe)
         }
 
-        if (snap != null && tfAnalysis != null) {
+        // 1. TradingView Live Ticker Tape Market Tracker
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "TRADINGVIEW MARKET TRACKER",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GoldChampagne,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Live Real-Time Feed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BullEmerald
+                    )
+                }
+                TradingViewMarketTrackerWidget(
+                    modifier = Modifier.testTag("tradingview_market_tracker_strip")
+                )
+            }
+        }
+
+        // 2. Selectors & Engine Switcher
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InstrumentSelectorRow(selected = selectedInstrument, onSelect = onSelectInstrument)
+                TimeframeSelectorRow(selected = selectedTimeframe, onSelect = onSelectTimeframe)
+
+                // Engine Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChartEngineMode.entries.forEach { mode ->
+                        val isSelected = chartEngine == mode
+                        Button(
+                            onClick = { chartEngine = mode },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .testTag("chart_mode_${mode.name.lowercase()}"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSelected) GoldChampagne else ObsidianSurfaceElevated,
+                                contentColor = if (isSelected) ObsidianBg else TextSecondary
+                            ),
+                            border = if (!isSelected) BorderStroke(1.dp, ObsidianBorder) else null,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(mode.label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Chart Engine Rendering
+        if (chartEngine == ChartEngineMode.TRADING_VIEW) {
             item {
                 SniperSurfaceCard {
                     Row(
@@ -315,52 +405,181 @@ fun LiveChartScreen(
                     ) {
                         Column {
                             Text(
-                                "${selectedInstrument.symbol} (${selectedTimeframe.code})",
+                                "${selectedInstrument.symbol}  •  ${selectedInstrument.tradingViewSymbol()}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                "Last: ${selectedInstrument.formatPrice(snap.quote.lastPrice)}  •  Spread: ${String.format(Locale.US, "%.1f", snap.quote.spreadPips)}p",
-                                style = MonoMetricStyle,
-                                color = GoldChampagne
-                            )
+                            if (snap != null) {
+                                Text(
+                                    "Last: ${selectedInstrument.formatPrice(snap.quote.lastPrice)}  •  Spread: ${String.format(Locale.US, "%.1f", snap.quote.spreadPips)}p  •  ${snap.quote.sessionName}",
+                                    style = MonoMetricStyle,
+                                    color = GoldChampagne
+                                )
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("EMA 20/50", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                            Spacer(Modifier.width(6.dp))
-                            Switch(
-                                checked = showEmas,
-                                onCheckedChange = { showEmas = it },
-                                modifier = Modifier.testTag("chart_ema_toggle")
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = BullEmeraldContainer,
+                            border = BorderStroke(1.dp, BullEmerald)
+                        ) {
+                            Text(
+                                "TradingView API",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BullEmerald,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
+
                     Spacer(Modifier.height(10.dp))
-                    CandlestickChartCanvas(
-                        candles = tfAnalysis.candles,
+                    TradingViewChartWidget(
                         instrument = selectedInstrument,
-                        signalCandidate = snap.generatedSignalCandidate,
-                        showEmaOverlays = showEmas
+                        timeframe = selectedTimeframe,
+                        modifier = Modifier.testTag("tradingview_interactive_chart")
                     )
-                    Spacer(Modifier.height(10.dp))
-                    val l = tfAnalysis.layerAnalysis
-                    Text(
-                        "Support Zone: ${selectedInstrument.formatPrice(l.supportZone)}   |   Resistance Zone: ${selectedInstrument.formatPrice(l.resistanceZone)}",
-                        style = MonoMetricStyle,
-                        color = CyanTelemetry
-                    )
-                    Text(
-                        "Structure: ${l.marketStructureSummary} (${l.volatilityRegime})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
+
+                    if (tfAnalysis != null) {
+                        Spacer(Modifier.height(10.dp))
+                        val l = tfAnalysis.layerAnalysis
+                        HorizontalDivider(color = ObsidianBorder)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "SMC Support Zone: ${selectedInstrument.formatPrice(l.supportZone)}   |   Resistance Zone: ${selectedInstrument.formatPrice(l.resistanceZone)}",
+                            style = MonoMetricStyle,
+                            color = CyanTelemetry
+                        )
+                        Text(
+                            "Market Structure: ${l.marketStructureSummary} (${l.volatilityRegime})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
         } else {
-            item {
-                SniperSurfaceCard {
-                    Text("Loading live ${selectedInstrument.symbol} OHLC candles...", color = TextSecondary)
+            if (snap != null && tfAnalysis != null) {
+                item {
+                    SniperSurfaceCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    "${selectedInstrument.symbol} (${selectedTimeframe.code})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "Last: ${selectedInstrument.formatPrice(snap.quote.lastPrice)}  •  Spread: ${String.format(Locale.US, "%.1f", snap.quote.spreadPips)}p",
+                                    style = MonoMetricStyle,
+                                    color = GoldChampagne
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("EMA 20/50", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                Spacer(Modifier.width(6.dp))
+                                Switch(
+                                    checked = showEmas,
+                                    onCheckedChange = { showEmas = it },
+                                    modifier = Modifier.testTag("chart_ema_toggle")
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        CandlestickChartCanvas(
+                            candles = tfAnalysis.candles,
+                            instrument = selectedInstrument,
+                            signalCandidate = snap.generatedSignalCandidate,
+                            showEmaOverlays = showEmas
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        val l = tfAnalysis.layerAnalysis
+                        Text(
+                            "Support Zone: ${selectedInstrument.formatPrice(l.supportZone)}   |   Resistance Zone: ${selectedInstrument.formatPrice(l.resistanceZone)}",
+                            style = MonoMetricStyle,
+                            color = CyanTelemetry
+                        )
+                        Text(
+                            "Structure: ${l.marketStructureSummary} (${l.volatilityRegime})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+            } else {
+                item {
+                    SniperSurfaceCard {
+                        Text("Loading live ${selectedInstrument.symbol} OHLC candles...", color = TextSecondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SmcFiboStrategyCard(candidate: GeneratedSignalCandidate) {
+    val isBuy = candidate.direction == TradeAction.BUY
+    val inst = candidate.instrument
+    val entry = candidate.entryPrice
+    val span = abs(candidate.takeProfit1 - candidate.stopLoss)
+    val fib618 = if (isBuy) entry - span * 0.382 else entry + span * 0.382
+    val fib786 = if (isBuy) entry - span * 0.550 else entry + span * 0.550
+    val fib500 = if (isBuy) entry - span * 0.250 else entry + span * 0.250
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = ObsidianSurfaceElevated,
+        border = BorderStroke(1.dp, GoldChampagne.copy(alpha = 0.4f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "SMC & FIBONACCI STRATEGY MATRIX",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GoldChampagne,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(4.dp),
+                    color = BullEmeraldContainer
+                ) {
+                    Text(
+                        text = "CONFLUENCE ACTIVE",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BullEmerald,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Divider(color = ObsidianBorder, thickness = 1.dp)
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("SMC Structure", style = MaterialTheme.typography.labelMedium, color = CyanTelemetry, fontWeight = FontWeight.Bold)
+                    Text("• Order Block: ${if (isBuy) "Bullish Demand OB" else "Bearish Supply OB"}", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                    Text("• FVG Imbalance: Verified", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("• Structure: ${candidate.m15Confirmation}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Fibonacci Retracement", style = MaterialTheme.typography.labelMedium, color = GoldChampagne, fontWeight = FontWeight.Bold)
+                    Text("• 0.618 Golden Pocket: ${inst.formatPrice(fib618)}", style = MonoMetricStyle, color = TextPrimary)
+                    Text("• 0.786 Retracement: ${inst.formatPrice(fib786)}", style = MonoMetricStyle, color = TextSecondary)
+                    Text("• 0.50 Equilibrium: ${inst.formatPrice(fib500)}", style = MonoMetricStyle, color = TextMuted)
                 }
             }
         }

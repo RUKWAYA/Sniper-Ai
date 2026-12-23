@@ -82,7 +82,7 @@ fun AuthScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_terminal_1797411828992),
-                        contentDescription = "Sniper AI institutional gold and bitcoin trading terminal",
+                        contentDescription = "Sniper AI institutional gold and bitcoin trading platform",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -110,7 +110,7 @@ fun AuthScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Cloud Gold, Bitcoin & FX Trading Terminal",
+                            text = "Cloud Gold, Bitcoin & FX Trading Platform",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextPrimary
                         )
@@ -132,8 +132,8 @@ fun AuthScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = CyanTelemetry
                         )
-                        FeatureBullet("16 Technical Indicators × 8 Timeframes across XAU/USD, BTC/USD, GBP/USD, EUR/USD & USD/JPY")
-                        FeatureBullet("No PC, laptop, personal VPS, or desktop MT4/MT5 terminal needed")
+                        FeatureBullet("SMC & Fibonacci Confluence Strategy across 8 timeframes for XAU/USD, BTC/USD, GBP/USD, EUR/USD & USD/JPY")
+                        FeatureBullet("No PC, laptop, personal VPS, or desktop MT4/MT5 software needed")
                         FeatureBullet("Separate Break-Even, Profit-Lock & Step Trailing stops per instrument")
                         FeatureBullet("Android Keystore AES-256-GCM credential vault & zero-trust Firebase sync")
                     }

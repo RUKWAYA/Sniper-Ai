@@ -142,7 +142,7 @@ object StrategyAndScoringEngine {
             else -> "Balanced / consolidating momentum"
         }
 
-        // LAYER C: Market Structure (BOS, CHOCH, S/R, Liquidity Sweep, Rejection)
+        // LAYER C: Market Structure (BOS, CHOCH, S/R, Liquidity Sweep, SMC Order Block, FVG, Fibonacci Golden Pocket)
         val recentSwingHigh = lookback.dropLast(2).maxOf { it.high }
         val recentSwingLow = lookback.dropLast(2).minOf { it.low }
         val bosBull = last.close > recentSwingHigh && prev.close <= recentSwingHigh
@@ -156,6 +156,28 @@ object StrategyAndScoringEngine {
         val bullSweep = last.low < recentSwingLow && last.close > recentSwingLow && lowerWick > bodySize * 1.4
         val bearSweep = last.high > recentSwingHigh && last.close < recentSwingHigh && upperWick > bodySize * 1.4
 
+        // Fibonacci Retracement & SMC Buy / Sell Order Blocks
+        val impulseHigh = lookback.maxOf { it.high }
+        val impulseLow = lookback.minOf { it.low }
+        val rangeSpan = (impulseHigh - impulseLow).coerceAtLeast(instrument.pipSize * 10.0)
+
+        val fib618Bull = impulseHigh - rangeSpan * 0.618
+        val fib786Bull = impulseHigh - rangeSpan * 0.786
+        val fib618Bear = impulseLow + rangeSpan * 0.618
+        val fib786Bear = impulseLow + rangeSpan * 0.786
+
+        val atFibBuyRetracement = abs(last.close - fib618Bull) <= rangeSpan * 0.25 || abs(last.low - fib618Bull) <= rangeSpan * 0.25 ||
+            abs(last.close - fib786Bull) <= rangeSpan * 0.25 || abs(last.low - fib786Bull) <= rangeSpan * 0.25
+        val atFibSellRetracement = abs(last.close - fib618Bear) <= rangeSpan * 0.25 || abs(last.high - fib618Bear) <= rangeSpan * 0.25 ||
+            abs(last.close - fib786Bear) <= rangeSpan * 0.25 || abs(last.high - fib786Bear) <= rangeSpan * 0.25
+
+        val buyOrderBlock = lookback.takeLast(12).any { it.close < it.open } && last.close >= recentSwingLow
+        val sellOrderBlock = lookback.takeLast(12).any { it.close > it.open } && last.close <= recentSwingHigh
+        val fvgDetected = lookback.zipWithNext().any { (c1, c2) -> abs(c2.open - c1.close) >= instrument.pipSize * 3.0 }
+
+        val smcBuyFibConfluence = atFibBuyRetracement && buyOrderBlock
+        val smcSellFibConfluence = atFibSellRetracement && sellOrderBlock
+
         val structureParts = buildList {
             if (bosBull) add("Bullish BOS")
             if (bosBear) add("Bearish BOS")
@@ -163,6 +185,12 @@ object StrategyAndScoringEngine {
             if (chochBear) add("Bearish CHOCH")
             if (bullSweep) add("Sell-side liquidity sweep")
             if (bearSweep) add("Buy-side liquidity sweep")
+            if (buyOrderBlock) add("SMC Buy Order Block (OB)")
+            if (sellOrderBlock) add("SMC Sell Order Block (OB)")
+            if (fvgDetected) add("Fair Value Gap (FVG)")
+            if (atFibBuyRetracement || atFibSellRetracement) add("Fibonacci 0.618/0.786 Retracement")
+            if (smcBuyFibConfluence) add("SMC Buy Order Block + Fib Retracement Confluence")
+            if (smcSellFibConfluence) add("SMC Sell Order Block + Fib Retracement Confluence")
             if (isEmpty()) {
                 add(
                     when (trendDirection) {
@@ -174,7 +202,7 @@ object StrategyAndScoringEngine {
             }
         }
 
-        // LAYER D: Closed-Candle Entry Confirmation
+        // LAYER D: Closed-Candle Entry Confirmation with Fibonacci & SMC Buy/Sell Confluence
         val atr = TechnicalIndicatorsEngine.calculateAtr(candles, 14)
         val bullEngulf = last.close > last.open && prev.close < prev.open &&
             last.close > prev.open && (last.close - last.open) > atr * 0.35
@@ -185,8 +213,10 @@ object StrategyAndScoringEngine {
         val bearRejection = last.close < last.open && upperWick > bodySize * 1.5 &&
             abs(last.high - recentSwingHigh) <= atr * 1.2
 
-        val entryConfirmed = bullEngulf || bearEngulf || bullRejection || bearRejection || bosBull || bosBear
+        val entryConfirmed = bullEngulf || bearEngulf || bullRejection || bearRejection || bosBull || bosBear || smcBuyFibConfluence || smcSellFibConfluence
         val entryNotes = when {
+            smcBuyFibConfluence -> "SMC Buy Order Block + Fibonacci Golden Pocket confirmation entry"
+            smcSellFibConfluence -> "SMC Sell Order Block + Fibonacci Golden Pocket confirmation entry"
             bullEngulf -> "Closed bullish engulfing confirmation"
             bearEngulf -> "Closed bearish engulfing confirmation"
             bullRejection -> "Demand zone rejection candle closed"

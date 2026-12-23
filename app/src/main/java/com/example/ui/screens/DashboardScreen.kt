@@ -43,8 +43,8 @@ fun DashboardScreen(
     onRefreshMarkets: () -> Unit,
     onRequestAiInsight: (MultiTimeframeSnapshot) -> Unit,
     onPublishCandidate: (GeneratedSignalCandidate) -> Unit,
-    onEmergencyStop: () -> Unit,
-    onResumeEmergencyStop: () -> Unit,
+    onEmergencyStop: () -> Unit = {},
+    onResumeEmergencyStop: () -> Unit = {},
     onNavigateToChart: () -> Unit,
     onNavigateToTechnical: () -> Unit,
     whatsAppNumber: String = "+1234567890",
@@ -78,13 +78,13 @@ fun DashboardScreen(
             ) {
                 Column {
                     Text(
-                        "SNIPER AI TERMINAL",
+                        "SNIPER AI",
                         style = MaterialTheme.typography.headlineSmall,
                         color = GoldChampagne,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "16 Indicators × 8 Timeframes • Cloud Engine",
+                        "SMC & Fibo Confluence • Cloud Engine",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -138,14 +138,6 @@ fun DashboardScreen(
             }
         }
 
-        item {
-            EmergencyStopBanner(
-                isEmergencyStopped = profile.emergencyStopped,
-                autoTradingEnabled = profile.autoTradingEnabled,
-                onEmergencyStop = onEmergencyStop,
-                onResume = onResumeEmergencyStop
-            )
-        }
 
         if (marketState is MarketUiState.Error) {
             item {
@@ -322,7 +314,7 @@ fun DashboardScreen(
                         ) {
                             Icon(Icons.Filled.ShowChart, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Live Chart")
+                            Text("TradingView Chart")
                         }
                         Button(
                             onClick = onNavigateToTechnical,
@@ -332,7 +324,7 @@ fun DashboardScreen(
                                 .testTag("dashboard_open_ta_button"),
                             colors = ButtonDefaults.buttonColors(containerColor = GoldChampagne, contentColor = ObsidianBg)
                         ) {
-                            Text("16 Indicators", fontWeight = FontWeight.Bold)
+                            Text("SMC & Fibo", fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -458,7 +450,7 @@ fun DashboardScreen(
                     when (aiState) {
                         AiInsightState.Idle -> {
                             Text(
-                                "Tap Analyze Now for an AI synthesis of all 16 indicators and 8 timeframes on ${activeSnapshot.instrument.symbol}.",
+                                "Tap Analyze Now for an AI synthesis of SMC structure and Fibonacci retracement confluence on ${activeSnapshot.instrument.symbol}.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )

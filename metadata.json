@@ -1,6 +1,6 @@
 {
   "name": "Sniper AI",
-  "description": "AI-powered XAU/USD Gold and BTC/USD Bitcoin multi-timeframe technical analysis, manual signal tracking, and cloud-managed automated trading platform.",
+  "description": "AI-powered XAU/USD Gold, Bitcoin and FX multi-timeframe SMC and Fibonacci confluence analysis, live charting, and high-precision signal tracking platform.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

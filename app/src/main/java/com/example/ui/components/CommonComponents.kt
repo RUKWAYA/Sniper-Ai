@@ -389,71 +389,12 @@ fun launchWhatsApp(context: Context, rawNumber: String, message: String) {
 }
 
 @Composable
-fun WhatsAppNumberEditDialog(
-    currentNumber: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var textVal by remember(currentNumber) { mutableStateOf(currentNumber) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Update WhatsApp Phone Number") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Enter your direct WhatsApp contact number including country code (e.g. +1234567890 or +255...):",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
-                )
-                OutlinedTextField(
-                    value = textVal,
-                    onValueChange = { textVal = it },
-                    label = { Text("WhatsApp Phone Number") },
-                    placeholder = { Text("+1234567890") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("whatsapp_number_input")
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(textVal.trim())
-                    onDismiss()
-                },
-                modifier = Modifier.testTag("save_whatsapp_number_button"),
-                colors = ButtonDefaults.buttonColors(containerColor = GoldChampagne, contentColor = ObsidianBg)
-            ) {
-                Text("Save Number", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-@Composable
 fun WhatsAppEaStoreCard(
-    whatsAppNumber: String,
+    whatsAppNumber: String = "+255786659188",
     onUpdateWhatsAppNumber: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var showEditDialog by remember { mutableStateOf(false) }
-
-    if (showEditDialog && onUpdateWhatsAppNumber != null) {
-        WhatsAppNumberEditDialog(
-            currentNumber = whatsAppNumber,
-            onDismiss = { showEditDialog = false },
-            onSave = { newNum ->
-                onUpdateWhatsAppNumber(newNum)
-                showEditDialog = false
-            }
-        )
-    }
 
     SniperSurfaceCard(
         modifier = modifier,
@@ -603,20 +544,33 @@ fun WhatsAppEaStoreCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "WhatsApp: $whatsAppNumber",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
-            if (onUpdateWhatsAppNumber != null) {
-                TextButton(
-                    onClick = { showEditDialog = true },
-                    modifier = Modifier.testTag("edit_whatsapp_number_button")
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = "Edit Number", modifier = Modifier.size(14.dp), tint = GoldChampagne)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Change Number", style = MaterialTheme.typography.labelSmall, color = GoldChampagne)
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = "Verified official contact",
+                    tint = BullEmerald,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    "Official Support: $whatsAppNumber",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = ObsidianSurfaceElevated
+            ) {
+                Text(
+                    "Verified Desk",
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BullEmerald
+                )
             }
         }
     }
