@@ -9,6 +9,7 @@ import com.example.data.market.MarketDataService
 import com.example.domain.engine.StrategyAndScoringEngine
 import com.example.domain.engine.TrailingStopEngine
 import com.example.domain.model.*
+import com.example.ui.SniperViewModel
 import com.example.ui.components.buildTradingViewChartHtml
 import com.example.ui.components.buildTradingViewMarketTapeHtml
 import kotlinx.coroutines.runBlocking
@@ -336,4 +337,140 @@ class SmcFiboRobolectricQaTest {
         assertTrue("Must pass interval", chartHtml.contains("\"interval\": \"60\""))
         assertTrue("Must enable dark theme", chartHtml.contains("\"theme\": \"dark\""))
     }
+
+    @Test
+    fun qaLongScalpBuyNowAndShortScalpSellNowTrackingMarketFirstMovement() = runBlocking {
+        val guestStore = GuestLocalStore(context = null)
+        val vm = SniperViewModel(
+            repository = null,
+            currentUserId = null,
+            guestStore = guestStore,
+            autoStartLoop = false
+        )
+
+        // Initial guest store check: should have seeded scalp trades
+        assertTrue("Trade history must contain initial trades", vm.trades.value.isNotEmpty())
+        val initialScalp = vm.trades.value.firstOrNull { it.executionNote.contains("Long Scalp BUY NOW", ignoreCase = true) }
+        assertNotNull("Must contain seeded Long Scalp BUY NOW trade", initialScalp)
+        assertEquals("BUY", initialScalp!!.direction)
+        assertEquals("M1", initialScalp.timeframe)
+        assertTrue(initialScalp.executionNote.contains("first movement", ignoreCase = true))
+
+        // 1. Execute Quick Long Scalp BUY NOW
+        vm.executeQuickScalpTrade(Instrument.XAU_USD, "BUY")
+        val latestBuy = vm.trades.value.first()
+        assertEquals("XAU/USD", latestBuy.instrument)
+        assertEquals("BUY", latestBuy.direction)
+        assertEquals("SCALP_FAST", latestBuy.executionMode)
+        assertEquals("M1", latestBuy.timeframe)
+        assertTrue("Stop loss must be lower than entry on BUY scalp", latestBuy.stopLoss < latestBuy.entryPrice)
+        assertTrue("Take profit must be higher than entry on BUY scalp", latestBuy.takeProfit > latestBuy.entryPrice)
+        assertTrue("Execution note must record Long Scalp BUY NOW", latestBuy.executionNote.contains("Long Scalp BUY NOW"))
+        assertTrue("Execution note must mention first movement", latestBuy.executionNote.contains("first movement"))
+
+        // 2. Execute Quick Short Scalp SELL NOW
+        vm.executeQuickScalpTrade(Instrument.BTC_USD, "SELL")
+        val latestSell = vm.trades.value.first()
+        assertEquals("BTC/USD", latestSell.instrument)
+        assertEquals("SELL", latestSell.direction)
+        assertEquals("SCALP_FAST", latestSell.executionMode)
+        assertEquals("M1", latestSell.timeframe)
+        assertTrue("Stop loss must be higher than entry on SELL scalp", latestSell.stopLoss > latestSell.entryPrice)
+        assertTrue("Take profit must be lower than entry on SELL scalp", latestSell.takeProfit < latestSell.entryPrice)
+        assertTrue("Execution note must record Short Scalp SELL NOW", latestSell.executionNote.contains("Short Scalp SELL NOW"))
+        assertTrue("Execution note must mention first movement", latestSell.executionNote.contains("first movement"))
+
+        // 3. Execution Logs must capture the SCALP events
+        val scalpLogs = vm.executionLogs.value.filter { it.eventType == "SCALP" }
+        assertTrue("Execution logs must capture SCALP entries", scalpLogs.isNotEmpty())
+        assertTrue("Scalp log must record BUY NOW or SELL NOW", scalpLogs.any { it.message.contains("BUY NOW") || it.message.contains("SELL NOW") })
+    }
+
+    @Test
+    fun qaOptionTradingRealAndDemoAccountExecutionAndSettlement() = runBlocking {
+        // 1. Verify Destination exists
+        val optionsDest = SniperDestination.OPTIONS_TRADING
+        assertEquals("Options Trading", optionsDest.title)
+        assertEquals("Options", optionsDest.shortLabel)
+        assertEquals("nav_options", optionsDest.testTag)
+
+        val guestStore = GuestLocalStore(context = null)
+        val vm = SniperViewModel(
+            repository = null,
+            currentUserId = null,
+            guestStore = guestStore,
+            autoStartLoop = false
+        )
+
+        // 2. Default initial state
+        assertEquals("DEMO", vm.optionsAccountMode.value)
+        assertEquals(10_000.0, vm.demoOptionsBalance.value, 0.01)
+        assertEquals(1_250.0, vm.realOptionsBalance.value, 0.01)
+        assertTrue("Should have initial demo contracts", vm.optionsContracts.value.isNotEmpty())
+
+        // 3. Switch to REAL and verify
+        vm.setOptionsAccountMode("REAL")
+        assertEquals("REAL", vm.optionsAccountMode.value)
+
+        // 4. Place a REAL PUT option contract
+        val initialRealBal = vm.realOptionsBalance.value
+        vm.placeOptionContract(
+            instrument = Instrument.BTC_USD,
+            optionType = "PUT",
+            expirySeconds = 30,
+            investmentUsd = 100.0,
+            mode = "REAL"
+        )
+        // Verify deduction
+        assertEquals(initialRealBal - 100.0, vm.realOptionsBalance.value, 0.01)
+
+        val placedReal = vm.optionsContracts.value.first()
+        assertEquals(Instrument.BTC_USD, placedReal.instrument)
+        assertEquals("PUT", placedReal.optionType)
+        assertEquals("REAL", placedReal.mode)
+        assertEquals(100.0, placedReal.investmentUsd, 0.01)
+        assertEquals(90.0, placedReal.payoutPercent, 0.01)
+        assertEquals("ACTIVE", placedReal.status)
+
+        // 5. Switch back to DEMO and place CALL option
+        vm.setOptionsAccountMode("DEMO")
+        val initialDemoBal = vm.demoOptionsBalance.value
+        vm.placeOptionContract(
+            instrument = Instrument.XAU_USD,
+            optionType = "CALL",
+            expirySeconds = 60,
+            investmentUsd = 200.0,
+            mode = "DEMO"
+        )
+        assertEquals(initialDemoBal - 200.0, vm.demoOptionsBalance.value, 0.01)
+
+        val placedDemo = vm.optionsContracts.value.first()
+        assertEquals(Instrument.XAU_USD, placedDemo.instrument)
+        assertEquals("CALL", placedDemo.optionType)
+        assertEquals("DEMO", placedDemo.mode)
+        assertEquals(200.0, placedDemo.investmentUsd, 0.01)
+        assertEquals(88.0, placedDemo.payoutPercent, 0.01)
+        assertEquals("ACTIVE", placedDemo.status)
+
+        // 6. Test Demo Balance Reset
+        vm.resetDemoOptionsBalance()
+        assertEquals(10_000.0, vm.demoOptionsBalance.value, 0.01)
+
+        // 7. Settlement check when time advances beyond expiry
+        val futureTimeMs = System.currentTimeMillis() + 120_000L // 2 mins later
+        vm.checkAndSettleOptions(nowMs = futureTimeMs)
+
+        // Previously ACTIVE contracts should now be settled
+        val remainingActive = vm.optionsContracts.value.filter { it.status == "ACTIVE" }
+        assertEquals(0, remainingActive.size)
+
+        val settledList = vm.optionsContracts.value.filter { it.status != "ACTIVE" }
+        assertTrue("All contracts settled", settledList.isNotEmpty())
+        assertTrue("Settled contracts have exit price", settledList.all { it.exitPrice != null })
+
+        // 8. Verify option settlements are mirrored into trade records
+        val optionTrades = vm.trades.value.filter { it.executionMode.startsWith("OPTIONS_") }
+        assertTrue("Trade records must log option settlements", optionTrades.isNotEmpty())
+    }
 }
+

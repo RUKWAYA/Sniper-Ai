@@ -175,3 +175,22 @@ data class GeminiMarketInsight(
     val keyLevelsNote: String,
     val generatedAtMs: Long
 )
+
+data class OptionContract(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val instrument: Instrument,
+    val optionType: String, // "CALL" or "PUT"
+    val mode: String, // "REAL" or "DEMO"
+    val strikePrice: Double,
+    val expirySeconds: Int,
+    val investmentUsd: Double,
+    val payoutPercent: Double = 88.0,
+    val entryTimeMs: Long = System.currentTimeMillis(),
+    val expiryTimeMs: Long = System.currentTimeMillis() + expirySeconds * 1000L,
+    val exitPrice: Double? = null,
+    val status: String = "ACTIVE", // "ACTIVE", "EXPIRED_WIN", "EXPIRED_LOSS", "EXPIRED_TIE"
+    val pnlUsd: Double = 0.0
+) {
+    fun isExpired(nowMs: Long): Boolean = nowMs >= expiryTimeMs
+    fun remainingSeconds(nowMs: Long): Long = maxOf(0L, (expiryTimeMs - nowMs) / 1000L)
+}

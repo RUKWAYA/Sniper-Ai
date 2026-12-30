@@ -47,6 +47,7 @@ fun DashboardScreen(
     onResumeEmergencyStop: () -> Unit = {},
     onNavigateToChart: () -> Unit,
     onNavigateToTechnical: () -> Unit,
+    onNavigateToOptions: () -> Unit = {},
     whatsAppNumber: String = "+1234567890",
     onUpdateWhatsAppNumber: ((String) -> Unit)? = null
 ) {
@@ -326,6 +327,23 @@ fun DashboardScreen(
                         ) {
                             Text("SMC & Fibo", fontWeight = FontWeight.Bold)
                         }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onNavigateToOptions,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("dashboard_open_options_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanTelemetry,
+                            contentColor = ObsidianBg
+                        )
+                    ) {
+                        Icon(Icons.Filled.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Option Trading • Real & Demo ($10,000)", fontWeight = FontWeight.Bold)
                     }
 
                     val candidate = activeSnapshot.generatedSignalCandidate

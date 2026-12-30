@@ -49,18 +49,72 @@ class GuestLocalStore(private val context: Context? = null) {
     private val _signals = MutableStateFlow<List<TradingSignalRecord>>(emptyList())
     val signals: StateFlow<List<TradingSignalRecord>> = _signals.asStateFlow()
 
-    private val _trades = MutableStateFlow<List<TradeRecord>>(emptyList())
+    private val _trades = MutableStateFlow<List<TradeRecord>>(
+        listOf(
+            TradeRecord(
+                id = "demo_scalp_1",
+                userId = "guest",
+                signalId = "scalp_sig_1",
+                instrument = "XAU/USD",
+                direction = "BUY",
+                executionMode = "SCALP_FAST",
+                accountMode = "LIVE_MARKET",
+                brokerName = "Sniper Scalp Engine",
+                lotSize = 0.10,
+                entryPrice = 2715.40,
+                exitPrice = 2719.80,
+                stopLoss = 2713.40,
+                takeProfit = 2720.00,
+                pnlUsd = 440.0,
+                riskRewardAchieved = 2.2,
+                outcome = "WIN",
+                timeframe = "M1",
+                executionNote = "⚡ Long Scalp BUY NOW: Captured first movement impulse off M1 demand block + 61.8% Golden Pocket bounce.",
+                createdAt = Timestamp.now()
+            ),
+            TradeRecord(
+                id = "demo_scalp_2",
+                userId = "guest",
+                signalId = "scalp_sig_2",
+                instrument = "BTC/USD",
+                direction = "SELL",
+                executionMode = "SCALP_FAST",
+                accountMode = "LIVE_MARKET",
+                brokerName = "Sniper Scalp Engine",
+                lotSize = 0.05,
+                entryPrice = 96450.0,
+                exitPrice = 95800.0,
+                stopLoss = 96800.0,
+                takeProfit = 95700.0,
+                pnlUsd = 325.0,
+                riskRewardAchieved = 1.86,
+                outcome = "WIN",
+                timeframe = "M5",
+                executionNote = "⚡ Short Scalp SELL NOW: Tracked first movement breakdown after liquidity sweep on BTC.",
+                createdAt = Timestamp.now()
+            )
+        )
+    )
     val trades: StateFlow<List<TradeRecord>> = _trades.asStateFlow()
 
     private val _executionLogs = MutableStateFlow<List<ExecutionLogRecord>>(
         listOf(
+            ExecutionLogRecord(
+                id = "init_guest_scalp",
+                userId = "guest",
+                eventType = "SCALP",
+                instrument = "XAU/USD",
+                severity = "INFO",
+                message = "⚡ Long Scalp BUY NOW executed @ 2715.40: Tracking market first movement on M1 impulse",
+                createdAt = Timestamp.now()
+            ),
             ExecutionLogRecord(
                 id = "init_guest",
                 userId = "guest",
                 eventType = "RISK_GUARD",
                 instrument = "ALL",
                 severity = "INFO",
-                message = "Instant Local Mode active. Connect MT4/MT5 Server, ID & Password on the Auto tab to arm bot.",
+                message = "Instant Local Mode active. Real-time market tracking & institutional scalp engine armed.",
                 createdAt = Timestamp.now()
             )
         )

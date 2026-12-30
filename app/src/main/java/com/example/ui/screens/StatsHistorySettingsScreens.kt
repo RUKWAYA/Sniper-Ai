@@ -10,7 +10,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +28,7 @@ import com.example.data.firebase.TradeRecord
 import com.example.data.firebase.UserProfileConfig
 import com.example.domain.model.Instrument
 import com.example.domain.model.Timeframe
+import com.example.ui.MarketUiState
 import com.example.ui.TradingStatisticsSummary
 import com.example.ui.components.SniperSurfaceCard
 import com.example.ui.components.WhatsAppEaStoreCard
@@ -157,12 +161,36 @@ private fun StatTile(label: String, value: String, valueColor: androidx.compose.
 fun TradeHistoryScreen(
     trades: List<TradeRecord>,
     executionLogs: List<ExecutionLogRecord>,
+    marketState: MarketUiState = MarketUiState.Loading,
     onRecordManualTrade: (Instrument, String, String, Double, Double, Double, Double, Double, String, Timeframe, String) -> Unit,
-    onFinalizeOpenTrade: (TradeRecord, Double, String) -> Unit
+    onFinalizeOpenTrade: (TradeRecord, Double, String) -> Unit,
+    onQuickScalpOrder: ((Instrument, String) -> Unit)? = null
 ) {
     var showLogDialog by remember { mutableStateOf(false) }
     var tradeToClose by remember { mutableStateOf<TradeRecord?>(null) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(0) } // 0: All Trades, 1: Scalp Signals, 2: Cloud Logs
+    var scalpInst by remember { mutableStateOf(Instrument.XAU_USD) }
+
+    val scalpTrades = remember(trades) {
+        trades.filter {
+            it.executionMode == "SCALP_FAST" ||
+                it.timeframe in listOf("M1", "M5") ||
+                it.executionNote.contains("SCALP", ignoreCase = true)
+        }
+    }
+    val displayedTrades = remember(tab, trades, scalpTrades) {
+        when (tab) {
+            1 -> scalpTrades
+            else -> trades
+        }
+    }
+
+    val snapshots = when (marketState) {
+        is MarketUiState.Ready -> marketState.snapshots
+        is MarketUiState.Error -> marketState.partialSnapshots
+        else -> emptyMap()
+    }
+    val liveQuote = snapshots[scalpInst]?.quote
 
     LazyColumn(
         modifier = Modifier
@@ -179,7 +207,7 @@ fun TradeHistoryScreen(
             ) {
                 Column {
                     Text("TRADE HISTORY & LOGS", style = MaterialTheme.typography.headlineSmall, color = GoldChampagne, fontWeight = FontWeight.Bold)
-                    Text("Verified manual & automated cloud executions", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text("Verified scalp impulses, manual & automated cloud executions", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }
                 Button(
                     onClick = { showLogDialog = true },
@@ -193,29 +221,175 @@ fun TradeHistoryScreen(
                     Text("Log Trade", fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Trades (${trades.size})") })
-                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Cloud Logs (${executionLogs.size})") })
+        }
+
+        // ⚡ First Movement Scalper Card (Long Scalp BUY NOW / Short Scalp SELL NOW)
+        item {
+            SniperSurfaceCard(borderColor = GoldChampagne.copy(alpha = 0.5f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = GoldChampagne, modifier = Modifier.size(20.dp))
+                        Text(
+                            "FIRST MOVEMENT SCALPER",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GoldChampagne,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = GoldChampagne.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            "M1/M5 Impulse Action",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GoldChampagne,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Track the market's very first impulse movement. Tap BUY NOW or SELL NOW to instantly log a fast scalping position with tight automated risk management.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+
+                Spacer(Modifier.height(8.dp))
+                // Instrument selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Instrument.entries.forEach { i ->
+                        FilterChip(
+                            selected = scalpInst == i,
+                            onClick = { scalpInst = i },
+                            label = { Text(i.symbol, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val priceStr = liveQuote?.let { scalpInst.formatPrice(it.lastPrice) } ?: scalpInst.formatPrice(
+                        when (scalpInst) {
+                            Instrument.XAU_USD -> 2715.40
+                            Instrument.BTC_USD -> 96500.00
+                            Instrument.GBP_USD -> 1.2580
+                            Instrument.EUR_USD -> 1.0450
+                            Instrument.USD_JPY -> 155.00
+                        }
+                    )
+                    Text(
+                        "${scalpInst.symbol} Live: $priceStr",
+                        style = MonoMetricStyle,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Spread: ${liveQuote?.let { String.format(Locale.US, "%.1f", it.spreadPips) } ?: "2.0"}p",
+                        style = MonoMetricStyle,
+                        color = CyanTelemetry
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { onQuickScalpOrder?.invoke(scalpInst, "BUY") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("quick_scalp_buy_button"),
+                        colors = ButtonDefaults.buttonColors(containerColor = BullEmerald, contentColor = ObsidianBg)
+                    ) {
+                        Icon(Icons.Filled.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("BUY NOW (Long Scalp)", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = { onQuickScalpOrder?.invoke(scalpInst, "SELL") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("quick_scalp_sell_button"),
+                        colors = ButtonDefaults.buttonColors(containerColor = BearCrimson, contentColor = ObsidianBg)
+                    ) {
+                        Icon(Icons.Filled.TrendingDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("SELL NOW (Short Scalp)", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
-        if (tab == 0) {
-            if (trades.isEmpty()) {
+        // Tabs
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("All Trades (${trades.size})") })
+                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("⚡ Scalp Signals (${scalpTrades.size})") })
+                FilterChip(selected = tab == 2, onClick = { tab = 2 }, label = { Text("Cloud Logs (${executionLogs.size})") })
+            }
+        }
+
+        if (tab == 0 || tab == 1) {
+            if (displayedTrades.isEmpty()) {
                 item {
                     SniperSurfaceCard {
-                        Text("No trades recorded yet. Tap Log Trade to record a manual position or arm Cloud Auto-Trading.", color = TextSecondary)
+                        Text(
+                            if (tab == 1) "No scalping signals logged yet. Use BUY NOW or SELL NOW above to catch the market's first movement."
+                            else "No trades recorded yet. Tap Log Trade or tap BUY NOW above to record a position.",
+                            color = TextSecondary
+                        )
                     }
                 }
             } else {
-                items(trades, key = { it.id }) { t ->
+                items(displayedTrades, key = { it.id }) { t ->
                     val inst = Instrument.fromSymbol(t.instrument)
                     val pnlColor = when {
                         t.outcome == "OPEN" -> CyanTelemetry
                         t.pnlUsd >= 0 -> BullEmerald
                         else -> BearCrimson
                     }
+                    val isScalp = t.executionMode == "SCALP_FAST" ||
+                        t.timeframe in listOf("M1", "M5") ||
+                        t.executionNote.contains("SCALP", ignoreCase = true)
+
                     SniperSurfaceCard {
+                        if (isScalp) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = if (t.direction == "BUY") BullEmeraldContainer else BearCrimsonContainer
+                                ) {
+                                    Text(
+                                        text = if (t.direction == "BUY") "⚡ LONG SCALP • BUY NOW" else "⚡ SHORT SCALP • SELL NOW",
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (t.direction == "BUY") BullEmerald else BearCrimson,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Text("Track First Movement • ${t.timeframe}", style = MaterialTheme.typography.labelSmall, color = CyanTelemetry)
+                            }
+                            Spacer(Modifier.height(4.dp))
+                        }
+
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${t.instrument} • ${t.direction} (${t.lotSize} lot)", style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
                             Text(
@@ -335,9 +509,47 @@ private fun RecordManualTradeDialog(
         title = { Text("Record Manual Trade", color = GoldChampagne) },
         text = {
             LazyColumn(
-                modifier = Modifier.heightIn(max = 420.dp),
+                modifier = Modifier.heightIn(max = 440.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Quick Scalp Presets
+                item {
+                    Text("QUICK SCALP PRESETS", style = MaterialTheme.typography.labelSmall, color = GoldChampagne, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                dir = "BUY"
+                                lotStr = "0.10"
+                                note = "⚡ Long Scalp BUY NOW: Track market first movement impulse"
+                                val p = entryStr.toDoubleOrNull() ?: 2715.40
+                                val slDist = 20.0 * inst.pipSize
+                                slStr = inst.formatPrice(p - slDist)
+                                tpStr = inst.formatPrice(p + slDist * 2.0)
+                            },
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text("⚡ Long Scalp BUY NOW", style = MaterialTheme.typography.labelSmall, color = BullEmerald, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                dir = "SELL"
+                                lotStr = "0.10"
+                                note = "⚡ Short Scalp SELL NOW: Track market first movement impulse"
+                                val p = entryStr.toDoubleOrNull() ?: 2715.40
+                                val slDist = 20.0 * inst.pipSize
+                                slStr = inst.formatPrice(p + slDist)
+                                tpStr = inst.formatPrice(p - slDist * 2.0)
+                            },
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) {
+                            Text("⚡ Short Scalp SELL NOW", style = MaterialTheme.typography.labelSmall, color = BearCrimson, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Instrument.entries.take(3).forEach { i ->
@@ -395,7 +607,7 @@ private fun RecordManualTradeDialog(
                     val tp = tpStr.toDoubleOrNull() ?: return@Button
                     val lot = lotStr.toDoubleOrNull() ?: 0.05
                     val exit = exitStr.toDoubleOrNull() ?: entry
-                    onSave(inst, dir, mode, lot, entry, exit, sl, tp, outcome, Timeframe.H1, note)
+                    onSave(inst, dir, mode, lot, entry, exit, sl, tp, outcome, Timeframe.M1, note)
                 },
                 modifier = Modifier.testTag("confirm_log_trade_button")
             ) {

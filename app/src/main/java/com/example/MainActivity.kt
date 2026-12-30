@@ -55,6 +55,7 @@ enum class SniperDestination(
     BROKER_ACCOUNTS("Broker Accounts", "Brokers", Icons.Filled.AccountBalance, "nav_brokers"),
     STATISTICS("Performance Stats", "Stats", Icons.Filled.BarChart, "nav_stats"),
     TRADE_HISTORY("Trade History & Logs", "History", Icons.Filled.History, "nav_history"),
+    OPTIONS_TRADING("Options Trading", "Options", Icons.Filled.TrendingUp, "nav_options"),
     SETTINGS("Settings", "Settings", Icons.Filled.Settings, "nav_settings")
 }
 
@@ -142,6 +143,10 @@ private fun SniperMainShell(
     val actionBanner by viewModel.actionBanner.collectAsStateWithLifecycle()
     val firestoreError by viewModel.firestoreError.collectAsStateWithLifecycle()
     val whatsAppNumber by viewModel.whatsAppNumber.collectAsStateWithLifecycle()
+    val optionsAccountMode by viewModel.optionsAccountMode.collectAsStateWithLifecycle()
+    val demoOptionsBalance by viewModel.demoOptionsBalance.collectAsStateWithLifecycle()
+    val realOptionsBalance by viewModel.realOptionsBalance.collectAsStateWithLifecycle()
+    val optionsContracts by viewModel.optionsContracts.collectAsStateWithLifecycle()
 
     var currentDest by remember { mutableStateOf(SniperDestination.DASHBOARD) }
     var showMoreSheet by remember { mutableStateOf(false) }
@@ -169,6 +174,7 @@ private fun SniperMainShell(
     }
     val secondaryTabs = remember {
         listOf(
+            SniperDestination.OPTIONS_TRADING,
             SniperDestination.BROKER_ACCOUNTS,
             SniperDestination.STATISTICS,
             SniperDestination.TRADE_HISTORY,
@@ -319,8 +325,23 @@ private fun SniperMainShell(
                             onResumeEmergencyStop = viewModel::resumeFromEmergencyStop,
                             onNavigateToChart = { currentDest = SniperDestination.LIVE_CHART },
                             onNavigateToTechnical = { currentDest = SniperDestination.TECHNICAL_ANALYSIS },
+                            onNavigateToOptions = { currentDest = SniperDestination.OPTIONS_TRADING },
                             whatsAppNumber = whatsAppNumber,
                             onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber
+                        )
+
+                        SniperDestination.OPTIONS_TRADING -> OptionsTradingScreen(
+                            optionsAccountMode = optionsAccountMode,
+                            demoBalance = demoOptionsBalance,
+                            realBalance = realOptionsBalance,
+                            optionsContracts = optionsContracts,
+                            selectedInstrument = selectedInstrument,
+                            marketState = marketState,
+                            onSelectInstrument = viewModel::selectInstrument,
+                            onSetAccountMode = viewModel::setOptionsAccountMode,
+                            onResetDemoBalance = viewModel::resetDemoOptionsBalance,
+                            onPlaceOptionContract = viewModel::placeOptionContract,
+                            onCheckAndSettleOptions = viewModel::checkAndSettleOptions
                         )
 
                         SniperDestination.SIGNALS -> SignalsScreen(
@@ -362,8 +383,10 @@ private fun SniperMainShell(
                         SniperDestination.TRADE_HISTORY -> TradeHistoryScreen(
                             trades = trades,
                             executionLogs = executionLogs,
+                            marketState = marketState,
                             onRecordManualTrade = viewModel::recordManualTrade,
-                            onFinalizeOpenTrade = viewModel::finalizeOpenTrade
+                            onFinalizeOpenTrade = viewModel::finalizeOpenTrade,
+                            onQuickScalpOrder = viewModel::executeQuickScalpTrade
                         )
 
                         SniperDestination.SETTINGS -> SettingsScreen(

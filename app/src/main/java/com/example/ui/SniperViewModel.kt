@@ -98,6 +98,51 @@ class SniperViewModel(
     private val _nextScanAtMs = MutableStateFlow(System.currentTimeMillis() + 25_000L)
     val nextScanAtMs: StateFlow<Long> = _nextScanAtMs.asStateFlow()
 
+    private val _optionsAccountMode = MutableStateFlow("DEMO")
+    val optionsAccountMode: StateFlow<String> = _optionsAccountMode.asStateFlow()
+
+    private val _demoOptionsBalance = MutableStateFlow(10_000.0)
+    val demoOptionsBalance: StateFlow<Double> = _demoOptionsBalance.asStateFlow()
+
+    private val _realOptionsBalance = MutableStateFlow(1_250.0)
+    val realOptionsBalance: StateFlow<Double> = _realOptionsBalance.asStateFlow()
+
+    private val _optionsContracts = MutableStateFlow<List<OptionContract>>(
+        listOf(
+            OptionContract(
+                id = "opt_demo_1",
+                instrument = Instrument.XAU_USD,
+                optionType = "CALL",
+                mode = "DEMO",
+                strikePrice = 2714.20,
+                expirySeconds = 60,
+                investmentUsd = 100.0,
+                payoutPercent = 88.0,
+                entryTimeMs = System.currentTimeMillis() - 75_000L,
+                expiryTimeMs = System.currentTimeMillis() - 15_000L,
+                exitPrice = 2716.80,
+                status = "EXPIRED_WIN",
+                pnlUsd = 88.0
+            ),
+            OptionContract(
+                id = "opt_demo_2",
+                instrument = Instrument.BTC_USD,
+                optionType = "PUT",
+                mode = "REAL",
+                strikePrice = 96800.0,
+                expirySeconds = 300,
+                investmentUsd = 50.0,
+                payoutPercent = 90.0,
+                entryTimeMs = System.currentTimeMillis() - 400_000L,
+                expiryTimeMs = System.currentTimeMillis() - 100_000L,
+                exitPrice = 96420.0,
+                status = "EXPIRED_WIN",
+                pnlUsd = 45.0
+            )
+        )
+    )
+    val optionsContracts: StateFlow<List<OptionContract>> = _optionsContracts.asStateFlow()
+
     val profile: StateFlow<UserProfileConfig> = if (repository != null && !currentUserId.isNullOrBlank()) {
         repository.observeProfile(currentUserId)
             .map { it ?: UserProfileConfig(userId = currentUserId) }
@@ -635,6 +680,259 @@ class SniperViewModel(
                 _actionBanner.value = "Trade closed as $outcome ($${String.format("%.2f", pnl)})"
             }
         }
+    }
+
+    fun executeQuickScalpTrade(
+        instrument: Instrument,
+        direction: String
+    ) {
+        viewModelScope.launch {
+            val snapshots = when (val cur = _marketState.value) {
+                is MarketUiState.Ready -> cur.snapshots
+                is MarketUiState.Error -> cur.partialSnapshots
+                else -> emptyMap()
+            }
+            val quote = snapshots[instrument]?.quote
+            val currentPrice = quote?.lastPrice ?: when (instrument) {
+                Instrument.XAU_USD -> 2715.40
+                Instrument.BTC_USD -> 96500.00
+                Instrument.GBP_USD -> 1.2580
+                Instrument.EUR_USD -> 1.0450
+                Instrument.USD_JPY -> 155.00
+            }
+
+            // Tight scalping risk management tailored to instrument pip volatility
+            val scalpPips = when (instrument) {
+                Instrument.XAU_USD -> 20.0   // 20 pips ($2.00) Gold scalp SL
+                Instrument.BTC_USD -> 200.0  // $200 BTC scalp SL
+                Instrument.GBP_USD -> 15.0   // 15 pips FX
+                Instrument.EUR_USD -> 12.0   // 12 pips FX
+                Instrument.USD_JPY -> 15.0   // 15 pips FX
+            }
+            val slDistance = scalpPips * instrument.pipSize
+            val tpDistance = slDistance * 2.0 // 1:2 R:R quick scalp target
+
+            val isBuy = direction.equals("BUY", ignoreCase = true)
+            val entryPrice = currentPrice
+            val stopLoss = if (isBuy) entryPrice - slDistance else entryPrice + slDistance
+            val takeProfit = if (isBuy) entryPrice + tpDistance else entryPrice - tpDistance
+
+            val scalpAction = if (isBuy) "BUY NOW" else "SELL NOW"
+            val scalpType = if (isBuy) "Long Scalp" else "Short Scalp"
+
+            val trade = TradeRecord(
+                userId = effectiveUserId,
+                signalId = "scalp_${System.currentTimeMillis()}",
+                instrument = instrument.symbol,
+                direction = if (isBuy) "BUY" else "SELL",
+                executionMode = "SCALP_FAST",
+                accountMode = "LIVE_MARKET",
+                brokerName = "Sniper Scalp Engine",
+                lotSize = 0.10,
+                entryPrice = entryPrice,
+                exitPrice = 0.0,
+                stopLoss = stopLoss,
+                takeProfit = takeProfit,
+                pnlUsd = 0.0,
+                riskRewardAchieved = 0.0,
+                outcome = "OPEN",
+                timeframe = "M1",
+                executionNote = "⚡ $scalpType $scalpAction: Track market first movement impulse"
+            )
+
+            if (isCloudSignedIn && repository != null) {
+                repository.recordTrade(trade)
+                repository.appendExecutionLog(
+                    eventType = "SCALP",
+                    instrument = instrument.symbol,
+                    severity = "INFO",
+                    message = "⚡ $scalpType $scalpAction executed @ ${instrument.formatPrice(entryPrice)} (SL ${instrument.formatPrice(stopLoss)} • TP ${instrument.formatPrice(takeProfit)})"
+                )
+            } else {
+                guestStore.recordTrade(trade)
+                guestStore.appendExecutionLog(
+                    eventType = "SCALP",
+                    instrument = instrument.symbol,
+                    severity = "INFO",
+                    message = "⚡ $scalpType $scalpAction executed @ ${instrument.formatPrice(entryPrice)} (SL ${instrument.formatPrice(stopLoss)} • TP ${instrument.formatPrice(takeProfit)})"
+                )
+            }
+            _actionBanner.value = "⚡ $scalpType $scalpAction logged! Tracking first movement on ${instrument.symbol}"
+        }
+    }
+
+    fun setOptionsAccountMode(mode: String) {
+        val clean = if (mode.equals("REAL", ignoreCase = true)) "REAL" else "DEMO"
+        _optionsAccountMode.value = clean
+        _actionBanner.value = "Switched to $clean Options Account"
+    }
+
+    fun resetDemoOptionsBalance() {
+        _demoOptionsBalance.value = 10_000.0
+        _actionBanner.value = "Demo Options Balance reset to $10,000.00"
+    }
+
+    fun placeOptionContract(
+        instrument: Instrument,
+        optionType: String,
+        expirySeconds: Int,
+        investmentUsd: Double,
+        mode: String = _optionsAccountMode.value
+    ) {
+        viewModelScope.launch {
+            val isReal = mode.equals("REAL", ignoreCase = true)
+            val currentBal = if (isReal) _realOptionsBalance.value else _demoOptionsBalance.value
+            if (currentBal < investmentUsd) {
+                _actionBanner.value = "Insufficient $mode balance ($${String.format(java.util.Locale.US, "%.2f", currentBal)}) for $$investmentUsd option"
+                return@launch
+            }
+
+            // Deduct investment upfront
+            if (isReal) {
+                _realOptionsBalance.value -= investmentUsd
+            } else {
+                _demoOptionsBalance.value -= investmentUsd
+            }
+
+            val snapshots = when (val cur = _marketState.value) {
+                is MarketUiState.Ready -> cur.snapshots
+                is MarketUiState.Error -> cur.partialSnapshots
+                else -> emptyMap()
+            }
+            val quote = snapshots[instrument]?.quote
+            val strikePrice = quote?.lastPrice ?: when (instrument) {
+                Instrument.XAU_USD -> 2715.40
+                Instrument.BTC_USD -> 96500.00
+                Instrument.GBP_USD -> 1.2580
+                Instrument.EUR_USD -> 1.0450
+                Instrument.USD_JPY -> 155.00
+            }
+
+            val payoutPct = when (instrument) {
+                Instrument.XAU_USD -> 88.0
+                Instrument.BTC_USD -> 90.0
+                Instrument.GBP_USD -> 86.0
+                Instrument.EUR_USD -> 85.0
+                Instrument.USD_JPY -> 87.0
+            }
+
+            val contract = OptionContract(
+                instrument = instrument,
+                optionType = optionType.uppercase(),
+                mode = mode,
+                strikePrice = strikePrice,
+                expirySeconds = expirySeconds,
+                investmentUsd = investmentUsd,
+                payoutPercent = payoutPct,
+                entryTimeMs = System.currentTimeMillis(),
+                expiryTimeMs = System.currentTimeMillis() + expirySeconds * 1000L
+            )
+
+            _optionsContracts.value = listOf(contract) + _optionsContracts.value
+
+            val logMsg = "⚡ $mode Options: Placed ${contract.optionType} on ${instrument.symbol} @ ${instrument.formatPrice(strikePrice)} (Expiry ${expirySeconds}s • Invest $$investmentUsd • Payout ${payoutPct}%)"
+            if (isCloudSignedIn && repository != null) {
+                repository.appendExecutionLog(
+                    eventType = "OPTION_ORDER",
+                    instrument = instrument.symbol,
+                    severity = "INFO",
+                    message = logMsg
+                )
+            } else {
+                guestStore.appendExecutionLog(
+                    eventType = "OPTION_ORDER",
+                    instrument = instrument.symbol,
+                    severity = "INFO",
+                    message = logMsg
+                )
+            }
+            _actionBanner.value = "$mode ${contract.optionType} Option Placed on ${instrument.symbol} ($$investmentUsd)"
+        }
+    }
+
+    fun checkAndSettleOptions(nowMs: Long = System.currentTimeMillis()) {
+        val active = _optionsContracts.value.filter { it.status == "ACTIVE" }
+        if (active.isEmpty()) return
+
+        val snapshots = when (val cur = _marketState.value) {
+            is MarketUiState.Ready -> cur.snapshots
+            is MarketUiState.Error -> cur.partialSnapshots
+            else -> emptyMap()
+        }
+
+        val updated = _optionsContracts.value.map { contract ->
+            if (contract.status == "ACTIVE" && nowMs >= contract.expiryTimeMs) {
+                val quote = snapshots[contract.instrument]?.quote
+                val exitPrice = quote?.lastPrice ?: contract.strikePrice
+
+                val won = if (contract.optionType == "CALL") {
+                    exitPrice > contract.strikePrice
+                } else {
+                    exitPrice < contract.strikePrice
+                }
+                val tie = exitPrice == contract.strikePrice
+
+                val pnl: Double
+                val finalStatus: String
+                if (won) {
+                    finalStatus = "EXPIRED_WIN"
+                    val profit = contract.investmentUsd * (contract.payoutPercent / 100.0)
+                    pnl = profit
+                    val totalReturn = contract.investmentUsd + profit
+                    if (contract.mode == "REAL") {
+                        _realOptionsBalance.value += totalReturn
+                    } else {
+                        _demoOptionsBalance.value += totalReturn
+                    }
+                } else if (tie) {
+                    finalStatus = "EXPIRED_TIE"
+                    pnl = 0.0
+                    if (contract.mode == "REAL") {
+                        _realOptionsBalance.value += contract.investmentUsd
+                    } else {
+                        _demoOptionsBalance.value += contract.investmentUsd
+                    }
+                } else {
+                    finalStatus = "EXPIRED_LOSS"
+                    pnl = -contract.investmentUsd
+                }
+
+                // Log outcome to trade history record
+                val tradeRecord = TradeRecord(
+                    userId = effectiveUserId,
+                    signalId = contract.id,
+                    instrument = contract.instrument.symbol,
+                    direction = contract.optionType,
+                    executionMode = "OPTIONS_${contract.optionType}",
+                    accountMode = contract.mode,
+                    brokerName = "Sniper Options Desk",
+                    lotSize = contract.investmentUsd / 1000.0,
+                    entryPrice = contract.strikePrice,
+                    exitPrice = exitPrice,
+                    stopLoss = contract.strikePrice,
+                    takeProfit = contract.strikePrice,
+                    pnlUsd = pnl,
+                    riskRewardAchieved = if (won) contract.payoutPercent / 100.0 else -1.0,
+                    outcome = if (won) "WIN" else if (tie) "BREAKEVEN" else "LOSS",
+                    timeframe = "${contract.expirySeconds}s",
+                    executionNote = "Options ${contract.mode} ${contract.optionType}: Strike ${contract.instrument.formatPrice(contract.strikePrice)} -> Exit ${contract.instrument.formatPrice(exitPrice)}"
+                )
+                if (isCloudSignedIn && repository != null) {
+                    viewModelScope.launch { repository.recordTrade(tradeRecord) }
+                } else {
+                    guestStore.recordTrade(tradeRecord)
+                }
+
+                contract.copy(
+                    status = finalStatus,
+                    exitPrice = exitPrice,
+                    pnlUsd = pnl
+                )
+            } else {
+                contract
+            }
+        }
+        _optionsContracts.value = updated
     }
 
     fun updateProfileSettings(updates: Map<String, Any>) {
