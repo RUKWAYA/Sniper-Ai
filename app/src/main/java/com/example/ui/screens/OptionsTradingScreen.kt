@@ -45,9 +45,8 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OptionsTradingScreen(
-    optionsAccountMode: String, // "REAL" or "DEMO"
+    optionsAccountMode: String,
     demoBalance: Double,
-    realBalance: Double,
     optionsContracts: List<OptionContract>,
     selectedInstrument: Instrument,
     marketState: MarketUiState,
@@ -73,7 +72,7 @@ fun OptionsTradingScreen(
     }
 
     val isRealMode = optionsAccountMode.equals("REAL", ignoreCase = true)
-    val currentBalance = if (isRealMode) realBalance else demoBalance
+    val currentBalance = demoBalance
 
     val snapshots = when (marketState) {
         is MarketUiState.Ready -> marketState.snapshots
@@ -197,18 +196,17 @@ fun OptionsTradingScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .testTag("options_real_mode_tab")
-                            .clickable { onSetAccountMode("REAL") },
+                            .testTag("options_real_mode_tab"),
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isRealMode) GoldChampagne.copy(alpha = 0.15f) else ObsidianSurfaceElevated,
-                        border = BorderStroke(1.dp, if (isRealMode) GoldChampagne else ObsidianBorder)
+                        color = ObsidianSurfaceElevated,
+                        border = BorderStroke(1.dp, ObsidianBorder)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
-                                text = "REAL ($1,250)",
+                                text = "LIVE NOT CONNECTED",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isRealMode) GoldChampagne else TextSecondary,
-                                fontWeight = if (isRealMode) FontWeight.Bold else FontWeight.Medium
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }

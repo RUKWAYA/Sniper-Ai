@@ -40,6 +40,7 @@ import com.example.ui.screens.*
 import com.example.ui.theme.*
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 enum class SniperDestination(
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Must install App Check before Firebase / ViewModel / Compose initialization
-        configureAppCheck(this, intent)
+        val firebaseConfigured = configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         setContent {
@@ -72,12 +73,15 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 val credentialManager = remember(context) { CredentialManager.create(context) }
 
-                val currentUser by Firebase.auth.authStateFlow()
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                val authState = remember(firebaseConfigured) {
+                    if (firebaseConfigured) Firebase.auth.authStateFlow() else flowOf(null)
+                }
+                val initialUser = if (firebaseConfigured) Firebase.auth.currentUser else null
+                val currentUser by authState.collectAsStateWithLifecycle(initialValue = initialUser)
 
                 // Silently restore previously authorized Google session if available, without blocking launch
                 LaunchedEffect(Unit) {
-                    if (Firebase.auth.currentUser == null) {
+                    if (firebaseConfigured && Firebase.auth.currentUser == null) {
                         attemptAutoSignIn(
                             context = context,
                             credentialManager = credentialManager,
@@ -145,7 +149,6 @@ private fun SniperMainShell(
     val whatsAppNumber by viewModel.whatsAppNumber.collectAsStateWithLifecycle()
     val optionsAccountMode by viewModel.optionsAccountMode.collectAsStateWithLifecycle()
     val demoOptionsBalance by viewModel.demoOptionsBalance.collectAsStateWithLifecycle()
-    val realOptionsBalance by viewModel.realOptionsBalance.collectAsStateWithLifecycle()
     val optionsContracts by viewModel.optionsContracts.collectAsStateWithLifecycle()
 
     var currentDest by remember { mutableStateOf(SniperDestination.DASHBOARD) }
@@ -333,7 +336,6 @@ private fun SniperMainShell(
                         SniperDestination.OPTIONS_TRADING -> OptionsTradingScreen(
                             optionsAccountMode = optionsAccountMode,
                             demoBalance = demoOptionsBalance,
-                            realBalance = realOptionsBalance,
                             optionsContracts = optionsContracts,
                             selectedInstrument = selectedInstrument,
                             marketState = marketState,
@@ -399,24 +401,34 @@ private fun SniperMainShell(
                             whatsAppNumber = whatsAppNumber,
                             onUpdateWhatsAppNumber = viewModel::updateWhatsAppNumber,
                             onSignInWithGoogle = {
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("Google Cloud Sync connected")
-                                        }
-                                    },
-                                    onAuthError = { err ->
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(err)
-                                        }
-                                    },
-                                    scope = scope
-                                )
+                                if (firebaseConfigured) {
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("Google Cloud Sync connected")
+                                            }
+                                        },
+                                        onAuthError = { err ->
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(err)
+                                            }
+                                        },
+                                        scope = scope
+                                    )
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Cloud sign-in is unavailable: Firebase is not configured for this build."
+                                        )
+                                    }
+                                }
                             },
                             onSignOut = {
-                                signOut(credentialManager = credentialManager, scope = scope)
+                                if (firebaseConfigured) {
+                                    signOut(credentialManager = credentialManager, scope = scope)
+                                }
                             }
                         )
                     }

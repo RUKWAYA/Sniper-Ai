@@ -104,9 +104,6 @@ class SniperViewModel(
     private val _demoOptionsBalance = MutableStateFlow(10_000.0)
     val demoOptionsBalance: StateFlow<Double> = _demoOptionsBalance.asStateFlow()
 
-    private val _realOptionsBalance = MutableStateFlow(1_250.0)
-    val realOptionsBalance: StateFlow<Double> = _realOptionsBalance.asStateFlow()
-
     private val _optionsContracts = MutableStateFlow<List<OptionContract>>(
         listOf(
             OptionContract(
@@ -128,7 +125,7 @@ class SniperViewModel(
                 id = "opt_demo_2",
                 instrument = Instrument.BTC_USD,
                 optionType = "PUT",
-                mode = "REAL",
+                mode = "DEMO",
                 strikePrice = 96800.0,
                 expirySeconds = 300,
                 investmentUsd = 50.0,
@@ -762,9 +759,12 @@ class SniperViewModel(
     }
 
     fun setOptionsAccountMode(mode: String) {
-        val clean = if (mode.equals("REAL", ignoreCase = true)) "REAL" else "DEMO"
-        _optionsAccountMode.value = clean
-        _actionBanner.value = "Switched to $clean Options Account"
+        _optionsAccountMode.value = "DEMO"
+        _actionBanner.value = if (mode.equals("REAL", ignoreCase = true)) {
+            "Live options trading is not connected. Demo mode remains active."
+        } else {
+            "Switched to DEMO Options Account"
+        }
     }
 
     fun resetDemoOptionsBalance() {
@@ -780,33 +780,29 @@ class SniperViewModel(
         mode: String = _optionsAccountMode.value
     ) {
         viewModelScope.launch {
-            val isReal = mode.equals("REAL", ignoreCase = true)
-            val currentBal = if (isReal) _realOptionsBalance.value else _demoOptionsBalance.value
+            if (mode.equals("REAL", ignoreCase = true)) {
+                _actionBanner.value = "Live options trading is not connected. No real order was placed."
+                return@launch
+            }
+            val currentBal = _demoOptionsBalance.value
             if (currentBal < investmentUsd) {
-                _actionBanner.value = "Insufficient $mode balance ($${String.format(java.util.Locale.US, "%.2f", currentBal)}) for $$investmentUsd option"
+                _actionBanner.value = "Insufficient DEMO balance ($${String.format(java.util.Locale.US, "%.2f", currentBal)}) for $$investmentUsd option"
                 return@launch
             }
 
-            // Deduct investment upfront
-            if (isReal) {
-                _realOptionsBalance.value -= investmentUsd
-            } else {
-                _demoOptionsBalance.value -= investmentUsd
-            }
+            _demoOptionsBalance.value -= investmentUsd
 
             val snapshots = when (val cur = _marketState.value) {
                 is MarketUiState.Ready -> cur.snapshots
                 is MarketUiState.Error -> cur.partialSnapshots
                 else -> emptyMap()
             }
-            val quote = snapshots[instrument]?.quote
-            val strikePrice = quote?.lastPrice ?: when (instrument) {
-                Instrument.XAU_USD -> 2715.40
-                Instrument.BTC_USD -> 96500.00
-                Instrument.GBP_USD -> 1.2580
-                Instrument.EUR_USD -> 1.0450
-                Instrument.USD_JPY -> 155.00
+            val quote = snapshots[instrument]?.quote ?: run {
+                _demoOptionsBalance.value += investmentUsd
+                _actionBanner.value = "No live price for ${instrument.symbol}; option was not placed."
+                return@launch
             }
+            val strikePrice = quote.lastPrice
 
             val payoutPct = when (instrument) {
                 Instrument.XAU_USD -> 88.0
@@ -819,7 +815,7 @@ class SniperViewModel(
             val contract = OptionContract(
                 instrument = instrument,
                 optionType = optionType.uppercase(),
-                mode = mode,
+                mode = "DEMO",
                 strikePrice = strikePrice,
                 expirySeconds = expirySeconds,
                 investmentUsd = investmentUsd,
@@ -879,19 +875,11 @@ class SniperViewModel(
                     val profit = contract.investmentUsd * (contract.payoutPercent / 100.0)
                     pnl = profit
                     val totalReturn = contract.investmentUsd + profit
-                    if (contract.mode == "REAL") {
-                        _realOptionsBalance.value += totalReturn
-                    } else {
-                        _demoOptionsBalance.value += totalReturn
-                    }
+                    _demoOptionsBalance.value += totalReturn
                 } else if (tie) {
                     finalStatus = "EXPIRED_TIE"
                     pnl = 0.0
-                    if (contract.mode == "REAL") {
-                        _realOptionsBalance.value += contract.investmentUsd
-                    } else {
-                        _demoOptionsBalance.value += contract.investmentUsd
-                    }
+                    _demoOptionsBalance.value += contract.investmentUsd
                 } else {
                     finalStatus = "EXPIRED_LOSS"
                     pnl = -contract.investmentUsd
